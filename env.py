@@ -1,2 +1,205 @@
 import numpy as np 
+from typing import Optional, Union, Any
+from collections import OrderedDict
 import gymnasium as gym 
+from gymnasium.spaces import Box, Dict, Tuple
+from gymnasium.envs.registration import EnvSpec
+from ray.rllib.env.env_context import EnvContext
+from env_utils import plt2arr
+
+from matplotlib import use
+import matplotlib.pyplot as plt 
+use("Agg")
+from matplotlib.patches import Patch, Polygon 
+import cv2
+
+class FLPGraphEnv(gym.Env): 
+    spec = EnvSpec("cellular-massing-env-v0", "no-entry-point")
+    state: np.ndarray
+    metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
+
+    def __init__(self, env_config: EnvContext):
+        super(FLPGraphEnv, self).__init__()
+
+        self.env_name = env_config['name']
+        self.version = env_config['version']
+        self.dir = env_config['directory']
+
+        self.spec = gym.envs.registration.EnvSpec(env_config['name'])
+        self.spec.max_episode_steps = env_config['max_steps']
+
+        self.max_steps = env_config['max_steps']
+        self.n_floors = env_config['n_floors']
+        self.n_cells_length = env_config['n_cells_length']
+        self.n_cells_width = env_config['n_cells_width']
+        self.max_nodes = 200
+        self.max_edges = 200
+        self.gamma = 0.99
+
+        self.min_action, self.max_action = -1.0, 1.0
+        self.min_obs, self.max_obs = 0.0, 1.0
+
+        self.init_building_state = {}
+
+        self.state_colors = {
+            "builtup": "#C5C5E1",
+            "courtyard": "#F5E68B",
+            "empty": "#B4E1DC",
+        }
+
+        self.types_list = ["built-up", "courtyard", "empty"]
+        self.encoded_types = np.linspace(self.min_obs, self.max_obs, len(self.types_list)).tolist()
+
+        # Define the action space 
+        self.action_dim = 3
+        self.action_space = Box(low=self.min_action, high=self.max_action, shape=(self.action_dim,), dtype=np.float32)
+
+        if self.version == "mlp":
+            self.obs_dim = self.n_cells_length * self.n_cells_width * self.n_floors
+            self.observation_space = Box(
+                low=self.min_obs, high=self.max_obs,
+                shape=(self.obs_dim,), 
+                dtype=np.float32,
+            )
+
+        elif self.version == "gnn":
+            self.node_dim = 3
+            self.edge_dim = 44
+            self.observation_space = Box(
+                low=self.min_obs, high=self.max_edges,
+                shape=(3*self.max_nodes, self.edge_dim), 
+                dtype=np.float32
+            )
+        else:
+            raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
+
+        self.screen = None
+        self.isopen = True
+
+        # self.prev_state = None
+        self.stp = 0
+        self.eps = 0
+        self.performance = 0.0
+        self.prev_performance = 0.0
+        self.rwd = 0.0
+        self.cumul_rwd = 0.0
+
+        self.reset()
+
+    def reset(self, *, seed=None, options=None):
+        self.eps += 1  # increment episode counter 
+        self.stp = 0  # reset step counter 
+        self.rwd = 0.0
+        self.cumul_rwd = 0.0  # reset cumulative reward
+
+        # build half-edge graph
+        self.building_state = self.init_building_state.copy()
+
+        # get initial performance evaluation
+        self.performance = self.evaluate_building()
+        self.prev_performance = self.performance
+
+        if self.version == "mlp":
+            init_state = self.get_observation()
+            return init_state.astype(np.float32), {}
+        elif self.version == "gnn":
+            init_state = self.get_observation()
+            return init_state, {}
+        else:
+            raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
+
+    def step(self, action):
+        self.stp += 1  
+
+        # get action
+        self.current_action = action
+
+        # perform action
+        # HH: add building state modification code here
+        
+        # terminate episode when max steps is reached
+        truncated = self.stp >= self.max_steps
+
+        # get current observation 
+        if self.version == 'mlp':
+            self.performance = self.evaluate_building()
+            done = self.check_terminal_conditions()
+            state = self.get_observation()  # get current observation
+            self.rwd = self.gamma*self.performance - self.prev_performance
+
+        elif self.version == "gnn":
+            self.performance = self.evaluate_building()
+            done = self.check_terminal_conditions()
+            state = self.get_observation()
+            self.rwd = self.gamma*self.performance - self.prev_performance
+
+        else:
+            raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
+        
+        # update cummulative reward
+        self.cumul_rwd += self.rwd
+        # update previous performance value with current one
+        self.self.prev_performance = self.performance
+
+        # print(f"eps {self.eps}, stp {self.stp}, score {self.performance}, rwd {self.rwd}, cumulRwd {self.cumul_rwd}")  # debug
+
+        if self.version == "mlp":
+            return state.astype(np.float32), self.rwd, done, truncated, {}
+        elif self.version == "gnn":
+            return state, self.rwd, done, truncated, {}
+        else:
+            raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
+    
+    def evaluate_building(self, building):
+        raise NotImplementedError
+    
+    def check_terminal_conditions(self, building):
+        raise NotImplementedError
+    
+    def get_observation(self, building):
+        raise NotImplementedError
+    
+    def render(self, mode="rgb_array"): 
+        assert mode in ["human", "rgb_array"], "Invalid mode, must be either 'human' or 'rgb_array'" 
+
+        frame = self.make_screen(cursor=True) 
+        bgr_array = cv2.cvtColor(frame, cv2.COLOR_RGBA2BGR)
+
+        if mode == "human":
+            cv2.imshow("RL building massing", bgr_array)
+            cv2.waitKey(0)
+            pass
+
+        return bgr_array if mode == "rgb_array" else self.isopen 
+    
+    def make_screen(self, cursor: bool=False):        
+        fig, ax = plt.subplots(figsize=(10, 8))
+
+        # Add cells to 3D space
+        # HH: Add building visualization code here 
+        
+        reward = float("{0:.2f}".format(self.rwd))
+        
+        # Title with performance metrics
+        title_str = (
+            f"Ep {self.eps} | Stp {self.stp} | Rwd {reward}"
+        )
+        plt.title(title_str, fontsize=14, fontweight='bold')
+
+        # Gridlines 
+        ax.grid(True, linestyle='--', color='gray', alpha=0.7)
+        ax.set_aspect('equal')
+
+        # Set the layout to be tight for neat packing of the plot elements
+        plt.tight_layout(rect=[0, 0, 0.75, 1])
+
+        # Convert the plot to a NumPy array
+        frame = plt2arr(fig)
+        
+        # Close the figure to prevent display issues in some environments
+        plt.close(fig)
+        
+        return frame
+
+    def close(self):
+        self.isopen = False
