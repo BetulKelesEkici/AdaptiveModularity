@@ -49,7 +49,7 @@ class BuildingMassingEnv(gym.Env):
             "empty": "#B4E1DC",
         }
 
-        self.types_list = ["built-up", "courtyard", "empty"]
+        self.types_list = ["builtup", "courtyard", "empty"]
         self.encoded_types = np.linspace(self.min_obs, self.max_obs, len(self.types_list)).tolist()
 
         # Define the action space 
@@ -171,7 +171,8 @@ class BuildingMassingEnv(gym.Env):
             "row_idx": j,
             "floor_idx": k, # floor index
             "unit_id": None, # no unit id initially
-            "neighbors": [], # ids of the neighboring cells
+            # HH: get von Neumann neighborhood ids
+            "neighbors": [], # neighboring cells ids  
         } for i in range(self.n_cells_length)] for j in range(self.n_cells_width)] for k in range(self.n_floors)]
         
         # Set core cells to building core cell type
