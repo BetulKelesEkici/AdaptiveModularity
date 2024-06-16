@@ -13,6 +13,7 @@ use("Agg")
 from matplotlib.patches import Patch, Polygon 
 import cv2
 
+
 class FLPGraphEnv(gym.Env): 
     spec = EnvSpec("cellular-massing-env-v0", "no-entry-point")
     state: np.ndarray
@@ -84,7 +85,7 @@ class FLPGraphEnv(gym.Env):
         self.rwd = 0.0
         self.cumul_rwd = 0.0
 
-        self.reset()
+        # self.reset()
 
     def reset(self, *, seed=None, options=None):
         self.eps += 1  # increment episode counter 
@@ -92,7 +93,7 @@ class FLPGraphEnv(gym.Env):
         self.rwd = 0.0
         self.cumul_rwd = 0.0  # reset cumulative reward
 
-        # build half-edge graph
+        # Reset building state to initial state
         self.building_state = self.init_building_state.copy()
 
         # get initial performance evaluation
