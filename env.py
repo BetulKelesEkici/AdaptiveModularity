@@ -40,7 +40,7 @@ class BuildingMassingEnv(gym.Env):
         self.min_action, self.max_action = -1.0, 1.0
         self.min_obs, self.max_obs = 0.0, 1.0
 
-        self.init_building_state = {}
+        self.init_building_state = self.make_init_building_state()
 
         self.state_colors = {
             "builtup": "#C5C5E1",
@@ -158,6 +158,12 @@ class BuildingMassingEnv(gym.Env):
         raise NotImplementedError
     
     def get_observation(self, building):
+        raise NotImplementedError
+    
+    def make_init_building_state(self):
+        # self.n_floors = 
+        # self.n_cells_length = 
+        # self.n_cells_width = 
         raise NotImplementedError
     
     def render(self, mode="rgb_array"): 
