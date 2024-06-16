@@ -5,7 +5,7 @@ import gymnasium as gym
 from gymnasium.spaces import Box, Dict, Tuple
 from gymnasium.envs.registration import EnvSpec
 from ray.rllib.env.env_context import EnvContext
-from env_utils import plt2arr
+from env_utils import plt2arr, generate_unique_id
 
 from matplotlib import use
 import matplotlib.pyplot as plt 
@@ -33,6 +33,7 @@ class BuildingMassingEnv(gym.Env):
         self.n_floors = env_config['n_floors']
         self.n_cells_length = env_config['n_cells_length']
         self.n_cells_width = env_config['n_cells_width']
+        self.cell_ids = set()
         self.max_nodes = 200
         self.max_edges = 200
         self.gamma = 0.99
@@ -94,6 +95,7 @@ class BuildingMassingEnv(gym.Env):
         self.cumul_rwd = 0.0  # reset cumulative reward
 
         # Reset building state to initial state
+        self.cell_ids = set()
         self.building_state = self.init_building_state.copy()
 
         # get initial performance evaluation
@@ -161,9 +163,20 @@ class BuildingMassingEnv(gym.Env):
         raise NotImplementedError
     
     def make_init_building_state(self):
-        # self.n_floors = 
-        # self.n_cells_length = 
-        # self.n_cells_width = 
+        init_building_state = [[[{
+            "id": generate_unique_id(length=7, existing_ids=self.cell_ids),
+            "type": "empty", # "empty" initially
+            "orientation": "N", # default orientation is set to north
+            "column_idx": i, # coords on the floor plate grid
+            "row_idx": j,
+            "floor_idx": k, # floor index
+            "unit_id": None, # no unit id initially
+            "neighbors": [], # ids of the neighboring cells
+        } for i in range(self.n_cells_length)] for j in range(self.n_cells_width)] for k in range(self.n_floors)]
+        
+        # Set core cells to building core cell type
+        
+
         raise NotImplementedError
     
     def render(self, mode="rgb_array"): 
