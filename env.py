@@ -175,9 +175,9 @@ class BuildingMassingEnv(gym.Env):
         } for i in range(self.n_cells_length)] for j in range(self.n_cells_width)] for k in range(self.n_floors)]
         
         # Set core cells to building core cell type
-        
+        # HH: set central 4 cells to "core" type
 
-        raise NotImplementedError
+        return init_building_state
     
     def render(self, mode="rgb_array"): 
         assert mode in ["human", "rgb_array"], "Invalid mode, must be either 'human' or 'rgb_array'" 
