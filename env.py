@@ -14,13 +14,13 @@ from matplotlib.patches import Patch, Polygon
 import cv2
 
 
-class FLPGraphEnv(gym.Env): 
+class BuildingMassingEnv(gym.Env): 
     spec = EnvSpec("cellular-massing-env-v0", "no-entry-point")
     state: np.ndarray
     metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
 
     def __init__(self, env_config: EnvContext):
-        super(FLPGraphEnv, self).__init__()
+        super(BuildingMassingEnv, self).__init__()
 
         self.env_name = env_config['name']
         self.version = env_config['version']
