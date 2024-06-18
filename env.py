@@ -12,15 +12,16 @@ import matplotlib.pyplot as plt
 use("Agg")
 from matplotlib.patches import Patch, Polygon 
 import cv2
+import math
 
 
-class BuildingMassingEnv(gym.Env): 
+class CellularMassingEnv(gym.Env): 
     spec = EnvSpec("cellular-massing-env-v0", "no-entry-point")
     state: np.ndarray
     metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
 
     def __init__(self, env_config: EnvContext):
-        super(BuildingMassingEnv, self).__init__()
+        super(CellularMassingEnv, self).__init__()
 
         self.env_name = env_config['name']
         self.version = env_config['version']
@@ -33,6 +34,9 @@ class BuildingMassingEnv(gym.Env):
         self.n_floors = env_config['n_floors']
         self.n_cells_length = env_config['n_cells_length']
         self.n_cells_width = env_config['n_cells_width']
+        self.cell_length = 3
+        self.cell_width = 3
+        self.cell_height = 3
         self.cell_ids = set()
         self.max_nodes = 200
         self.max_edges = 200
@@ -171,12 +175,29 @@ class BuildingMassingEnv(gym.Env):
             "row_idx": j,
             "floor_idx": k, # floor index
             "unit_id": None, # no unit id initially
-            # HH: get von Neumann neighborhood ids
-            "neighbors": [], # neighboring cells ids  
+            # "neighbors": [], 
+            "geometry": [
+                {"x": i * self.cell_length,"y": j * self.cell_width,"z": k * self.cell_height},
+                {"x": (i+1) * self.cell_length,"y": j * self.cell_width,"z": k * self.cell_height},
+                {"x": (i+1) * self.cell_length,"y": (j+1) * self.cell_width,"z": k * self.cell_height},
+                {"x": i * self.cell_length,"y": (j+1) * self.cell_width,"z": k * self.cell_height}
+            ], # cell quad vertices coords
         } for i in range(self.n_cells_length)] for j in range(self.n_cells_width)] for k in range(self.n_floors)]
         
+        # Get von Neumann neighbors 
+        # HH: get von Neumann neighborhood ids
+
         # Set core cells to building core cell type
         # HH: set central 4 cells to "core" type
+        width_center_1 = math.floor(self.n_cells_width/2)
+        width_center_2 = width_center_1 + 1
+        length_center_1 = math.floor(self.n_cells_length/2)
+        length_center_2 = length_center_1 + 1
+        for floor in init_building_state:
+            floor[width_center_1][length_center_1]["type"] = "core"
+            floor[width_center_1][length_center_2]["type"] = "core"
+            floor[width_center_2][length_center_1]["type"] = "core"
+            floor[width_center_2][length_center_2]["type"] = "core"
 
         return init_building_state
     
