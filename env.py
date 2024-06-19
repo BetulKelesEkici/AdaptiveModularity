@@ -5,7 +5,7 @@ import gymnasium as gym
 from gymnasium.spaces import Box, Dict, Tuple
 from gymnasium.envs.registration import EnvSpec
 from ray.rllib.env.env_context import EnvContext
-from env_utils import plt2arr, generate_unique_id
+from env_utils import plt2arr, generate_unique_id, remap
 
 from matplotlib import use
 import matplotlib.pyplot as plt 
@@ -55,6 +55,7 @@ class CellularMassingEnv(gym.Env):
 
         self.types_list = ["builtup", "courtyard", "empty"]
         self.encoded_types = np.linspace(self.min_obs, self.max_obs, len(self.types_list)).tolist()
+        self.orientations_list = ["N", "E", "S", "W"]
 
         # Define the action space 
         self.action_dim = 3
@@ -128,10 +129,17 @@ class CellularMassingEnv(gym.Env):
         cell_type = action[3]
         orientation = action[4]
 
+        # Action decoding
+        room_type_id = round(remap(cell_type.item(), self.min_action, self.max_action, 0, len(self.types_list) - 1))  # type id to assign
+        room_type_name = self.types_list[room_type_id]
+
+        orientation_id = round(remap(orientation.item(), self.min_action, self.max_action, 0, len(self.orientations_list) - 1))  # type id to assign
+        orientation_name = self.orientations_list[orientation_id]
+
         # perform action
         # HH: add building state modification code here
-        self.building_state[floor_idx][row_idx][column_idx]["type"] = cell_type
-        self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation
+        self.building_state[floor_idx][row_idx][column_idx]["type"] = room_type_name
+        self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
         
         # terminate episode when max steps is reached
         truncated = self.stp >= self.max_steps
