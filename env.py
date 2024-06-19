@@ -119,10 +119,19 @@ class CellularMassingEnv(gym.Env):
         self.stp += 1  
 
         # get action
-        self.current_action = action
+        # action = [column_idx, row_idx, floor_idx, cell_type, orientation]
+        # self.current_action = action
+        # HH: reverse action encoding to modify building state object
+        column_idx = action[0]
+        row_idx = action[1]
+        floor_idx = action[2]
+        cell_type = action[3]
+        orientation = action[4]
 
         # perform action
         # HH: add building state modification code here
+        self.building_state[floor_idx][row_idx][column_idx]["type"] = cell_type
+        self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation
         
         # terminate episode when max steps is reached
         truncated = self.stp >= self.max_steps
