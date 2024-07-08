@@ -2,16 +2,127 @@
 
 Here is my pseudocodes:
 
+
 * The housing structure is divided into cubic cells (3m*3m*3m).
 Each of them can be in one of three different states:
 It can be built up a space (built-up cell)
 a courtyard (courtyard cell)
 or an open space (empty cell)
 
-each built up cell is surrounded by 8 empty cells that forms its neighbourhood
+# define the cell class
+class cell:
+    def __init__(self, cell_type, flat_number):
+        self.cell_type = cell_type
+        self.flat_number = flat_number
+
+    def __repr__(self):
+        return f"{self.cell_type} (Flat {self.flat_number})"
+
+# define cell types
+built_up_cell = "built-up cell"
+courtyard_cell = "courtyard cell"
+empty_cell = "empty cell"
+vertical_core_cell = "vertical core cell"
+
+# create a 6x6x8 grid (3d array) to hold cell objects, initialized with empty cells
+grid = [[[cell(empty_cell, 0) for floor in range(8)] for y in range(6)] for x in range(6)]
+
+# function to print the grid for visualization
+def print_grid(grid):
+    for floor in range(8):
+        print(f"Floor {floor + 1}:")
+        for y in range(6):
+            row = [grid[x][y][floor] for x in range(6)]
+            print(row)
+        print()
+
+# define vertical core cells in the center of each floor
+for floor in range(8):
+    grid[2][2][floor] = cell(vertical_core_cell, 0)
+    grid[2][3][floor] = cell(vertical_core_cell, 0)
+    grid[3][2][floor] = cell(vertical_core_cell, 0)
+    grid[3][3][floor] = cell(vertical_core_cell, 0)
+
+# define the first flat (1st floor)
+
+each built up cell is surrounded by 4 empty cells that forms its neighbourhood.
+
+# function to mark built-up cells for a given flat number
+def mark_built_up_cells(flat_number):
+    built_up_cells = []
+    # randomly select a cell in the bottom-left quadrant and mark it as built-up
+    random_x = random.randint(0, 2)
+    random_y = random.randint(0, 2)
+    grid[random_x][random_y][0] = cell(built_up_cell, flat_number)
+    built_up_cells.append((random_x, random_y, 0))
+
+    # continue marking built-up cells until 5 cells are marked
+    while len(built_up_cells) < 5:
+        new_built_up_cells = []
+        
+        for x, y, floor in built_up_cells:
+            # find empty cells surrounding the current built-up cell
+            # check top, bottom, left, right neighbors
+            neighbors = []
+            if x > 0 and grid[x-1][y][floor].cell_type == empty_cell:  # check left neighbor
+                neighbors.append((x - 1, y, floor))
+            if x < 5 and grid[x+1][y][floor].cell_type == empty_cell:  # check right neighbor
+                neighbors.append((x + 1, y, floor))
+            if y > 0 and grid[x][y-1][floor].cell_type == empty_cell:  # check bottom neighbor
+                neighbors.append((x, y - 1, floor))
+            if y < 5 and grid[x][y+1][floor].cell_type == empty_cell:  # check top neighbor
+                neighbors.append((x, y + 1, floor))
+
+            # randomly select one of the empty neighbors and mark it as built-up
+            if neighbors:
+                chosen_neighbor = random.choice(neighbors)
+                grid[chosen_neighbor[0]][chosen_neighbor[1]][chosen_neighbor[2]] = cell(built_up_cell, flat_number)
+                new_built_up_cells.append(chosen_neighbor)
+        
+        # update built_up_cells list with newly added built-up cells
+        built_up_cells.extend(new_built_up_cells)
+
+    return built_up_cells
+
+# function to mark courtyard cells for a given flat number
+def mark_courtyard_cells(flat_number, built_up_cells):
+    courtyard_cells = []
+    # shuffle the list of built-up cells to randomly choose one
+    random.shuffle(built_up_cells)
+    
+    # mark courtyard cells until at least 3 are marked (connected to the outside?!)
+    for x, y, floor in built_up_cells:
+        if len(courtyard_cells) == 3:
+            break
+        
+        # find neighbors of this built-up cell to mark as courtyard cells
+        neighbors = []
+        if x > 0 and grid[x-1][y][floor].cell_type == empty_cell:  # check left neighbor
+            neighbors.append((x - 1, y, floor))
+        if x < 5 and grid[x+1][y][floor].cell_type == empty_cell:  # check right neighbor
+            neighbors.append((x + 1, y, floor))
+        if y > 0 and grid[x][y-1][floor].cell_type == empty_cell:  # check bottom neighbor
+            neighbors.append((x, y - 1, floor))
+        if y < 5 and grid[x][y+1][floor].cell_type == empty_cell:  # check top neighbor
+            neighbors.append((x, y + 1, floor))
+
+        if neighbors:
+            chosen_neighbor = random.choice(neighbors)
+            grid[chosen_neighbor[0]][chosen_neighbor[1]][chosen_neighbor[2]] = cell(courtyard_cell, flat_number)
+            courtyard_cells.append(chosen_neighbor)
+
+    return courtyard_cells
+
+# mark built-up cells and courtyard cells for each flat
+for flat_number in range(1, 4):  # assuming we have 3 flats
+    built_up_cells = mark_built_up_cells(flat_number)
+    mark_courtyard_cells(flat_number, built_up_cells)
+
+
+
 empty cells surrounding a built-up cell can be replaced by a courtyard cell. 
 empty cells surrounding a built-up cell can be also replaced by another built-up cell but it causes the summation of their neighbourhoods
-group off built-up and courtyard cells must form a cuboid which represents a housing unit (if it does not make sense we need to control the tendency to concentrate at a central point, ex. 1 built-up cell in x direction * 8 built-up cell in y direction should not define a housing unit) x/y should be close to 1 
+group off built-up and courtyard cells must form a cuboid which represents a housing unit (if it does not make sense we need to control the tendency to concentrate at a central point, ex. 1 built-up cell in x direction * 8 built-up cell in y direction should not define a housing unit) x/y should be close to 1 ?????
 
 proper floor area ratio
 at least ....% (ex. 60%) of all cells forming housing unit have to be a built-up cell.
@@ -24,11 +135,11 @@ type_dict = {"built-up": 0, "courtyard": 1, "empty": 2 }
 position_dict = {"0": 0, "90": 1, "180": 2, "270": 3}
 (at first no need for position dictionary for solid and void prototype)
 
-Create an 8*10*10 array will consist of object with the inforation (floor , column, row, type, position, flat ) ex. 1. object (1,1,1, type=built-up, position=0, flat=1) 2. obje (1,1,2, type=courtyard, position=0, flat=1)
+Create an 8*10*10 array will consist of object with the inforation (floor , column, row, type, position, flat )ex. 1. object (1,1,1, type=built-up, position=0, flat=1) 2. obje (1,1,2, type=courtyard, position=0, flat=1) ++
 
-At first the array will be filled with empty cells.
+At first the array will be filled with empty cells. ++
 
-Generating main vertical circulation core (should be centered and made by 4 solid cells)
+Generating main vertical circulation core (should be centered and made by 4 solid cells) ++
 
 * Rules related to stability
 solid cells should be placed above solid ones 
