@@ -24,6 +24,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
     state: np.ndarray
     metadata = {"render.modes": ["human", "rgb_array"], "video.frames_per_second": 10}
     #initialize the environment (environment's paramater and spaces)
+    #HH: add housing unit id to built up and courtyard cells 
     def __init__(self, env_config: EnvContext):
         super(CellularMassingEnv, self).__init__()
         #Configuration dictionary containing environment parameters
@@ -52,10 +53,10 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         self.init_building_state = self.make_init_building_state()
 
         self.state_colors = {
-            "builtup": "#C5C5E1",
-            "courtyard": "#F5E68B",
-            "empty": "#B4E1DC",
-            "core": "#B4E1DC"
+            "builtup": "#F95D5D",
+            "courtyard": "#7FC78D",
+            "empty": "#E6E9E9",
+            "core": "#F0A21B"
         }
 
         self.types_list = ["builtup", "courtyard", "empty", "core"]
@@ -64,9 +65,10 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
 
         # Define the action space 
         self.action_dim = 5 # what are the different 3 actions?
-        #which cells 3 alread (floor, row column)
+        #which cells 3 alread (floor, row, column)
         #type
         #orientation
+        #housing unit id
 
         self.action_space = Box(low=self.min_action, high=self.max_action, shape=(self.action_dim,), dtype=np.float32)
         #action spaces are 3d cellular array? 1d flat vector 
@@ -139,6 +141,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         floor_idx = action[2]
         cell_type = action[3]
         orientation = action[4]
+        housing_unit_id = action[5]
 
         # Action decoding
         room_type_id = round(remap(cell_type.item(), self.min_action, self.max_action, 0, len(self.types_list) - 1))  # type id to assign (what type of the cell action sign)
@@ -190,13 +193,69 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         else:
             raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
     
+    def get_horizontal_neighbors(self, cell, building):
+        horizontal_neighbors = []
+        floor_idx, row_idx, column_idx = cell["floor_idx"], cell["row_idx"], cell["column_idx"]
+        directions = [
+            (0, 0, 1),  # Right
+            (0, 1, 0),  # Up
+            (0, 0, -1), # Left
+            (0, -1, 0)  # Down
+        ]
+
+        for d in directions:
+            n_floor, n_row, n_col = floor_idx, row_idx + d[1], column_idx + d[2]
+            if 0 <= n_floor < len(building) and 0 <= n_row < len(building[0]) and 0 <= n_col < len(building[0][0]):
+                horizontal_neighbors.append(building[n_floor][n_row][n_col])
+
+        return horizontal_neighbors
+
+    def get_vertical_neighbors(self, cell, building):
+        vertical_neighbors = []
+        floor_idx, row_idx, column_idx = cell["floor_idx"], cell["row_idx"], cell["column_idx"]
+        directions = [
+            (1, 0, 0),  # Above
+            (-1, 0, 0)  # Below
+        ]
+
+        for d in directions:
+            n_floor, n_row, n_col = floor_idx + d[0], row_idx, column_idx
+            if 0 <= n_floor < len(building) and 0 <= n_row < len(building[0]) and 0 <= n_col < len(building[0][0]):
+                vertical_neighbors.append(building[n_floor][n_row][n_col])
+
+        return vertical_neighbors
+
     def evaluate_building(self, building):
         raise NotImplementedError
+        score = 0
+        for floor in self.building_state:
+            for row in floor:
+                for cell in row:
+                    if cell["type"] == "builtup":
+                        horizontal_neighbors = self.get_horizontal_neighbors(cell["column_idx"], cell["row_idx"], cell["floor_idx"])
+                        if all(neighbor["type"] in ["empty", "courtyard"] for neighbor in horizontal_neighbors):
+                            score += 1
+                        else:
+                            score -= 1
+                    # Additional conditions and scoring rules can be added here
+        return score
     #design constraints, structural integrity...
-
+    #if in a floor x the housing units are not consist of 2-10 cells
+    #if any housing unit in floor x does not have courtyard belongs to them
+    #if any housing unit does not have access to vertical core
+    #if any courtyard does not access to the outside
+    #if any built up cells placed at the top of a empty or courtyard cells 
+    #if any built up cells belongs to a housng unit does not have adjacentness to other built up cells 
+     
     def check_terminal_conditions(self, building):
         raise NotImplementedError
+    #evaluation of the building is not satisfying
+        if evaluate_building(self,building):
+            terminated = True
     # what we will differ form the evaluate building function
+    #if we will go hierarchically, if any housing unit in the completed floors does not private courtyard 
+    #if we will go hierarchically, if any housing unit in the completed floors does not has access to vertical core
+    #if we will go hierarchically, if any housing unit in the completed floors are not consist of 2-10 cells
 
     def get_observation(self, building):
         raise NotImplementedError
