@@ -43,7 +43,6 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         self.cell_width = 3
         self.cell_height = 3
         self.cell_ids = set()
-        self.current_housing_unit_id = 0
         self.max_nodes = 200 #nodes and edges for, do we need limitations and according to what we should define?
         self.max_edges = 200
         self.gamma = 0.99 # discount factor for rewards
@@ -55,22 +54,20 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
 
         self.state_colors = {
             "builtup": "#F95D5D",
-            "courtyard": "#7FC78D",
+        #    "courtyard": "#7FC78D",
             "empty": "#E6E9E9",
             "core": "#F0A21B"
         }
 
-        self.types_list = ["builtup", "courtyard", "empty", "core"]
+        self.types_list = ["builtup", "empty", "core"]
         self.encoded_types = np.linspace(self.min_obs, self.max_obs, len(self.types_list)).tolist()
-        self.orientations_list = ["N", "E", "S", "W"]
-        self.housing_units_list = []
+        # self.orientations_list = ["N", "E", "S", "W"]
 
         # Define the action space 
-        self.action_dim =  # what are the different 3 actions?
+        self.action_dim = 4 # what are the different 3 actions?
         #which cells 3 alread (floor, row, column)
         #type
         #orientation
-        #housing unit id
 
         self.action_space = Box(low=self.min_action, high=self.max_action, shape=(self.action_dim,), dtype=np.float32)
         #action spaces are 3d cellular array? 1d flat vector 
@@ -135,15 +132,15 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         self.stp += 1  
 
         # get action
-        # action = [column_idx, row_idx, floor_idx, cell_type, orientation, housing_unit]
+        # action = [column_idx, row_idx, floor_idx, cell_type]
         # self.current_action = action
         # HH: reverse action encoding to modify building state object
         column_idx = action[0]
         row_idx = action[1]
         floor_idx = action[2]
         cell_type = action[3]
-        orientation = action[4]
-        housing_unit = action[5]
+        # orientation = action[4]
+        
 
         # Action decoding
         # Decode the action components
@@ -152,35 +149,26 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         floor_idx = round(remap(action[2].item(), self.min_action, self.max_action, 0, self.n_floors - 1))
 
         # Decode cell type
-        cell_type_id = round(remap(cell_type.item(), self.min_action, self.max_action, 0, len(self.types_list) - 1))  # type id to assign (what type of the cell action sign)
+        cell_type_id = round(remap(action[3].item(), self.min_action, self.max_action, 0, len(self.types_list) - 1))  # type id to assign (what type of the cell action sign)
         cell_type_name = self.types_list[cell_type_id]
+
         # Decode orientation
-        orientation_id = round(remap(orientation.item(), self.min_action, self.max_action, 0, len(self.orientations_list) - 1))  # orientation id to assign (-1.0 to 1.0 remap this to 0 - 3 which has equivalent in the orientation array)
-        orientation_name = self.orientations_list[orientation_id]
-        # Decode housing unit ID  #how to decode this unless we know the length?????
-        #HH:Check if the housing unit exists;
-        housing_unit_id = round(remap(housing_unit.item(), self.min_action, self.max_action, 0, len(self.housing_units_list) - 1))
-        housing_unit_number = self.housing_units_list [housing_unit_id]
-        #HH:if not, create a new one
-        housing_unit_id = self.create_new_housing_unit()
+        # orientation_id = round(remap(orientation.item(), self.min_action, self.max_action, 0, len(self.orientations_list) - 1))  # orientation id to assign (-1.0 to 1.0 remap this to 0 - 3 which has equivalent in the orientation array)
+        # orientation_name = self.orientations_list[orientation_id]
+        
 
         # perform action
         # HH: add building state modification code here
         self.building_state[floor_idx][row_idx][column_idx]["cell_type"] = cell_type_name
-        self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
-        self.building_state[floor_idx][row_idx][column_idx]["housing_unit"] = housing_unit_number
-        #-------------------------
-        # Check if the housing unit exists; if not, create a new one
-        if housing_unit_id not in self.housing_units:
-            housing_unit_id = self.create_new_housing_unit()
-        #so confused here, where to put this decision ?????
+        #self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
+        self.detect_and_update_housing_units()
 
-
-        #-------------------------
-        #evaluation and terminal conditions via objects
+        #evaluation aokeyynd terminal conditions via objects
 
         # terminate episode when max steps is reached
         truncated = self.stp >= self.max_steps
+        self.performance = self.evaluate_building()
+        done = self.check_terminal_conditions()
         #termination option needs to defined? reward of 0 no minus
         #truncated, not 0 value state, only episode limit
 
@@ -216,11 +204,182 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         else:
             raise ValueError(f"{self.version} is not supported as a version. Choose either mlp or gnn.")
     
-    def create_new_housing_unit(self):
-        self.current_housing_unit_id += 1
-        self.housing_units[self.current_housing_unit_id] = {"id": self.current_housing_unit_id, "cells": []}
-        return self.current_housing_unit_id
-    
+    def evaluate_building(self, building):
+    #design constraints, structural integrity...
+    #    raise NotImplementedError
+        score = 0
+        housing_unit_builtup_counts = {}
+        housing_unit_builtup_cells = {}
+        empty_cells = []
+
+        for floor in self.building_state:
+            for row in floor:
+                for cell in row:
+                    housing_unit_id = cell["unit_id"]
+                    if cell["type"] == "builtup":
+                        if housing_unit_id not in housing_unit_builtup_counts:
+                            housing_unit_builtup_counts[housing_unit_id] = 0
+                            housing_unit_builtup_cells[housing_unit_id] = []
+
+                        housing_unit_builtup_counts[housing_unit_id] += 1
+                        housing_unit_builtup_cells[housing_unit_id].append(cell)
+                    elif cell["type"] == "empty":
+                        empty_cells.append(cell)
+
+        # Detect new and update existing housing units
+        new_units = self.detect_and_update_housing_units()
+
+        for unit in new_units:
+            score += self.get_reward_for_unit(unit)
+
+        # Evaluate existing units for connectivity, access to core, etc.
+        for housing_unit_id, cells in housing_unit_builtup_cells.items():
+            if not self.are_cells_connected(cells):
+                score -= 1
+
+            if not self.has_access_to_core(cells, empty_cells):
+                if not self.try_merge_for_core_access(cells, empty_cells):
+                    return score, True  # Terminal condition triggered
+
+        return score, False  # Continue normally
+
+    def try_merge_for_core_access(self, cells, empty_cells):
+        for cell in cells:
+            if self.can_merge_with_another_unit_for_core_access(cell, empty_cells):
+                return True  # Successful merge to provide core access
+
+        return False  # No merge possible, terminal condition
+
+    def can_merge_with_another_unit_for_core_access(self, cell, empty_cells):
+        neighbors = self.get_horizontal_neighbors(cell, self.building_state)
+        neighbors += self.get_vertical_neighbors(cell, self.building_state)
+
+        for neighbor in neighbors:
+            if neighbor["type"] == "builtup" and neighbor["unit_id"] is not None:
+                neighbor_unit_id = neighbor["unit_id"]
+                neighbor_unit_cells = [c for floor in self.building_state for row in floor for c in row if c["unit_id"] == neighbor_unit_id]
+
+                # Check if merging creates a valid typology
+                if self.is_valid_merge(cells + neighbor_unit_cells):
+                    if self.has_access_to_core(neighbor_unit_cells, empty_cells):
+                        # Merge this cell into the neighboring unit
+                        for c in cells:
+                            c["unit_id"] = neighbor_unit_id
+                        return True
+
+        return False
+
+    def is_valid_merge(self, merged_cells):
+        # Check the number of cells in the merged unit
+        num_cells = len(merged_cells)
+        
+        # Check if the merged cells form a valid housing unit typology
+        if num_cells == 2 and self.is_2_cell_unit(merged_cells):
+            return True
+        elif num_cells == 3 and self.is_3_cell_unit(merged_cells):
+            return True
+        elif num_cells == 4 and self.is_4_cell_unit(merged_cells):
+            return True
+        elif num_cells == 5 and self.is_5_cell_unit(merged_cells):
+            return True
+
+        return False
+
+    def is_2_cell_unit(self, cells):
+    # 2-cell unit: Check if the two cells are adjacent (horizontally or vertically)
+        if len(cells) != 2:
+            return False
+
+        cell1, cell2 = cells[0], cells[1]
+        return self.are_adjacent(cell1, cell2)
+
+    def is_3_cell_unit(self, cells):
+        # 3-cell L-shaped unit: Check if the three cells form an L shape
+        if len(cells) != 3:
+            return False
+
+        cell1, cell2, cell3 = cells
+        return self.form_L_shape([cell1, cell2, cell3])
+
+    def is_4_cell_unit(self, cells):
+        # 4-cell square unit: Check if the four cells form a square
+        if len(cells) != 4:
+            return False
+
+        cell1, cell2, cell3, cell4 = cells
+        return self.form_square([cell1, cell2, cell3, cell4])
+
+    def is_5_cell_unit(self, cells):
+        # 5-cell unit: Check if the cells form a square with one additional cell adjacent to the square
+        if len(cells) != 5:
+            return False
+
+        square_cells = cells[:4]
+        extra_cell = cells[4]
+
+        return self.form_square(square_cells) and self.is_adjacent_to_square(extra_cell, square_cells)
+
+    def are_adjacent(self, cell1, cell2):
+        # Check if two cells are adjacent (either horizontally or vertically)
+        return (abs(cell1["row_idx"] - cell2["row_idx"]) == 1 and cell1["column_idx"] == cell2["column_idx"]) or \
+            (abs(cell1["column_idx"] - cell2["column_idx"]) == 1 and cell1["row_idx"] == cell2["row_idx"])
+
+    def form_L_shape(self, cells):
+        # Check if three cells form an L shape
+        cell_positions = [(cell["row_idx"], cell["column_idx"]) for cell in cells]
+        cell_positions.sort()
+
+        return (cell_positions[0][0] == cell_positions[1][0] and cell_positions[1][1] == cell_positions[2][1]) or \
+            (cell_positions[0][1] == cell_positions[1][1] and cell_positions[1][0] == cell_positions[2][0])
+
+    def form_square(self, cells):
+        # Check if four cells form a square
+        if len(cells) != 4:
+            return False
+
+        rows = sorted([cell["row_idx"] for cell in cells])
+        cols = sorted([cell["column_idx"] for cell in cells])
+
+        return rows[0] == rows[1] and rows[2] == rows[3] and cols[0] == cols[2] and cols[1] == cols[3]
+
+    def is_adjacent_to_square(self, extra_cell, square_cells):
+        # Check if the extra cell is adjacent to the square
+        for cell in square_cells:
+            if self.are_adjacent(cell, extra_cell):
+                return True
+        return False
+
+    def has_access_to_core(self, builtup_cells, empty_cells):
+        if not builtup_cells:
+            return False
+
+        core_cells = [cell for floor in self.building_state for row in floor for cell in row if cell["type"] == "core"]
+
+        for cell in builtup_cells:
+            if self.can_reach_core(cell, core_cells, empty_cells):
+                return True
+
+        return False
+
+    def can_reach_core(self, start_cell, core_cells, empty_cells):
+        visited = set()
+        stack = [start_cell["id"]]
+
+        while stack:
+            current_id = stack.pop()
+            if current_id not in visited:
+                visited.add(current_id)
+                current_cell = next(cell for cell in empty_cells + core_cells + [start_cell] if cell["id"] == current_id)
+                if current_cell in core_cells:
+                    return True
+                neighbors = self.get_horizontal_neighbors(current_cell, self.building_state)
+                for neighbor in neighbors:
+                    if neighbor["type"] in ["empty", "core", "builtup"] and neighbor["id"] not in visited:
+                        stack.append(neighbor["id"])
+
+        return False
+
+
     def get_horizontal_neighbors(self, cell, building):
         horizontal_neighbors = []
         floor_idx, row_idx, column_idx = cell["floor_idx"], cell["row_idx"], cell["column_idx"]
@@ -252,132 +411,13 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
                 vertical_neighbors.append(building[n_floor][n_row][n_col])
 
         return vertical_neighbors
-
-    def evaluate_building(self, building):
-    #design constraints, structural integrity...
-    #    raise NotImplementedError
-        score = 0
-        housing_unit_builtup_counts = {}
-        housing_unit_courtyard_counts = {}
-        housing_unit_builtup_cells = {}
-
-        empty_cells = []
-
-        for floor in self.building_state:
-            for row in floor:
-                for cell in row:
-                    housing_unit_id = cell["housing_unit"]
-                    if cell["type"] in ["builtup", "courtyard"]:
-                        if housing_unit_id not in housing_unit_builtup_counts:
-                            housing_unit_builtup_counts[housing_unit_id] = 0
-                            housing_unit_courtyard_counts[housing_unit_id] = 0
-                            housing_unit_builtup_cells[housing_unit_id] = []
-
-                        if cell["type"] == "builtup":
-                            housing_unit_builtup_counts[housing_unit_id] += 1
-                            housing_unit_builtup_cells[housing_unit_id].append(cell)
-                        elif cell["type"] == "courtyard":
-                            housing_unit_courtyard_counts[housing_unit_id] += 1
-                    elif cell["type"] == "empty":
-                        empty_cells.append(cell)
-
-        # Constraint: Housing units must have between 2 and 10 builtup cells per housing unit // if we will go hierarchically need to change this?
-        for housing_unit_id, count in housing_unit_builtup_counts.items():
-            if count < 2 or count > 10:
-                score -= 1
-                if len(builtup_cells) < 2 and not self.can_add_builtup(housing_unit_id):
-                    terminated = True #????
-            else:
-                score += 1
-
-        # Constraint: Housing units must have at least 2 courtyard cells per housing unit
-        for housing_unit_id, count in housing_unit_courtyard_counts.items():
-            if count < 2:
-                score -= 1
-            else:
-                score += 1
-
-        # Constraint: All builtup cells in a housing unit must be connected
-        for housing_unit_id, cells in housing_unit_builtup_cells.items():
-            if not self.are_cells_connected(cells):
-                score -= 1
-
-        # Constraint: Each housing unit must have access to at least one vertical core cell via empty cells or directly
-        for housing_unit_id, builtup_cells in housing_unit_builtup_cells.items():
-            if not self.has_access_to_core(builtup_cells, empty_cells):
-                score -= 1
-
-        return score, terminated
-    
-    def can_add_builtup(self, housing_unit_id):
-        for floor in self.building_state:
-            for row in floor:
-                for cell in row:
-                    if cell["housing_unit"] == housing_unit_id and cell["type"] == "builtup":
-                        neighbors = self.get_horizontal_neighbors(cell, self.building_state)
-                        neighbors += self.get_vertical_neighbors(cell, self.building_state)
-                        for neighbor in neighbors:
-                            if neighbor["type"] == "empty":
-                                return True
-        return False
-
-    def are_cells_connected(self, builtup_cells):
-        if not builtup_cells:
-            return True
-        
-        visited = set()
-        stack = [builtup_cells[0]["id"]]  # Start with the first builtup cell's id
-
-        while stack:
-            current_id = stack.pop()
-            if current_id not in visited:
-                visited.add(current_id)
-                current_cell = next(cell for cell in builtup_cells if cell["id"] == current_id)
-                neighbors = self.get_horizontal_neighbors(current_cell, self.building_state)
-                neighbors += self.get_vertical_neighbors(current_cell, self.building_state)
-                for neighbor in neighbors:
-                    if neighbor["type"] == "builtup" and neighbor["housing_unit"] == current_cell["housing_unit"]:
-                        if neighbor["id"] not in visited:
-                            stack.append(neighbor["id"])
-        
-        return len(visited) == len(builtup_cells)
-
-    def has_access_to_core(self, builtup_cells, empty_cells):
-        if not builtup_cells:
-            return False
-
-        core_cells = [cell for floor in self.building_state for row in floor for cell in row if cell["type"] == "core"]
-
-        for cell in builtup_cells:
-            if self.can_reach_core(cell, core_cells, empty_cells):
-                return True
-
-        return False
-
-    def can_reach_core(self, start_cell, core_cells, empty_cells):
-        visited = set()
-        stack = [start_cell["id"]]
-
-        while stack:
-            current_id = stack.pop()
-            if current_id not in visited:
-                visited.add(current_id)
-                current_cell = next(cell for cell in empty_cells + core_cells + [start_cell] if cell["id"] == current_id)
-                if current_cell in core_cells:
-                    return True
-                neighbors = self.get_horizontal_neighbors(current_cell, self.building_state)
-                neighbors += self.get_vertical_neighbors(current_cell, self.building_state)
-                for neighbor in neighbors:
-                    if neighbor["type"] in ["empty", "core", "builtup"] and neighbor["id"] not in visited:
-                        stack.append(neighbor["id"])
-
-        return False
-
-
+    # Constraint: Housing units must have between 2 and 10 builtup cells per housing unit // if we will go hierarchically need to change this?
+    # Constraint: Housing units must have at least 2 courtyard cells per housing unit
+    # Constraint: Each housing unit must have access to at least one vertical core cell via empty cells or directly
     #if any housing unit does not have access to vertical core
     #if any courtyard does not access to the outside
     #if any built up cells placed at the top of a empty or courtyard cells 
-     
+        
 
     def check_terminal_conditions(self, building):
         raise NotImplementedError
@@ -397,7 +437,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         init_building_state = [[[{
             "id": generate_unique_id(length=7, existing_ids=self.cell_ids),
             "type": "empty", # "empty" initially
-            "orientation": "N", # default orientation is set to north
+            # "orientation": "N", # default orientation is set to north
             "column_idx": i, # coords on the floor plate grid
             "row_idx": j,
             "floor_idx": k, # floor index
