@@ -140,30 +140,28 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         floor_idx = action[2]
         cell_type = action[3]
         # orientation = action[4]
-        
 
+        # Perform the action
+        self.perform_action(action)
+       
+        
         # Action decoding
-        # Decode the action components
         column_idx = round(remap(action[0].item(), self.min_action, self.max_action, 0, self.n_cells_length - 1))
         row_idx = round(remap(action[1].item(), self.min_action, self.max_action, 0, self.n_cells_width - 1))
         floor_idx = round(remap(action[2].item(), self.min_action, self.max_action, 0, self.n_floors - 1))
-
-        # Decode cell type
         cell_type_id = round(remap(action[3].item(), self.min_action, self.max_action, 0, len(self.types_list) - 1))  # type id to assign (what type of the cell action sign)
         cell_type_name = self.types_list[cell_type_id]
-
-        # Decode orientation
         # orientation_id = round(remap(orientation.item(), self.min_action, self.max_action, 0, len(self.orientations_list) - 1))  # orientation id to assign (-1.0 to 1.0 remap this to 0 - 3 which has equivalent in the orientation array)
         # orientation_name = self.orientations_list[orientation_id]
         
+        def perform_action(self, action):
+            # perform action
+            # HH: add building state modification code here
+            self.building_state[floor_idx][row_idx][column_idx]["cell_type"] = cell_type_name
+            #self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
+            self.detect_and_update_housing_units()
 
-        # perform action
-        # HH: add building state modification code here
-        self.building_state[floor_idx][row_idx][column_idx]["cell_type"] = cell_type_name
-        #self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
-        self.detect_and_update_housing_units()
-
-        #evaluation aokeyynd terminal conditions via objects
+            #evaluation aokeyynd terminal conditions via objects
 
         # terminate episode when max steps is reached
         truncated = self.stp >= self.max_steps
@@ -211,6 +209,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         housing_unit_builtup_counts = {}
         housing_unit_builtup_cells = {}
         empty_cells = []
+        terminated = False  # Add a terminated flag to control termination
 
         for floor in self.building_state:
             for row in floor:
@@ -231,44 +230,115 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
 
         for unit in new_units:
             score += self.get_reward_for_unit(unit)
-
-        # Evaluate existing units for connectivity, access to core, etc.
+        
         for housing_unit_id, cells in housing_unit_builtup_cells.items():
-            if not self.are_cells_connected(cells):
-                score -= 1
+        # Terminal condition: If there's only one builtup cell and it cannot expand into a valid housing unit
+            if housing_unit_builtup_counts[housing_unit_id] == 1:
+                single_cell = cells[0]
+                if not self.can_expand_into_unit(single_cell):
+                    terminated = True  # Trigger termination if single cell cannot expand
+                    break
+                # Check connectivity of builtup cells within the unit
+                if not self.are_cells_connected(cells):
+                    score -= 1 #(termination should be added??)
 
-            if not self.has_access_to_core(cells, empty_cells):
-                if not self.try_merge_for_core_access(cells, empty_cells):
-                    return score, True  # Terminal condition triggered
+                # Check access to vertical core, attempt merge if not accessible
+                if not self.has_access_to_core(cells, empty_cells):
+                    if not self.try_merge_units_for_core_access(empty_cells):
+                        terminated = True  # Terminal condition triggered if merge fails
+                        break
 
-        return score, False  # Continue normally
+        return score, terminated  # Return score and termination flag
+    
+    def can_expand_into_unit(self, cell):
+        neighbors = self.get_horizontal_neighbors(cell, self.building_state)
 
-    def try_merge_for_core_access(self, cells, empty_cells):
-        for cell in cells:
-            if self.can_merge_with_another_unit_for_core_access(cell, empty_cells):
-                return True  # Successful merge to provide core access
+        # Check if the cell can expand into a valid 2-cell, 3-cell, 4-cell, or 5-cell unit
+        for neighbor in neighbors:
+            if neighbor["type"] == "empty":
+                potential_unit = [cell, neighbor]
+                if self.is_valid_merge(potential_unit):
+                    return True  # It can expand into a valid unit
+        
+        return False  # No valid expansion possible
+    
+    def detect_and_update_housing_units(self):
+        processed_cells = set()
+        new_units = []
+
+        for floor in self.building_state:
+            for row in floor:
+                for cell in row:
+                    if cell["type"] == "builtup" and cell["id"] not in processed_cells:
+                        potential_unit = self.identify_unit_by_typology(cell)
+                        if potential_unit:
+                            new_unit_id = self.current_housing_unit_id + 1
+                            self.current_housing_unit_id = new_unit_id
+
+                            for unit_cell in potential_unit:
+                                unit_cell["unit_id"] = new_unit_id
+                                processed_cells.add(unit_cell["id"])
+                            self.housing_units[new_unit_id] = potential_unit
+                            new_units.append(potential_unit)
+
+        return new_units
+
+    def try_merge_units_for_core_access(self, empty_cells):
+        # Identify all units that need to be checked for merging
+        units_to_merge = [unit_id for unit_id in self.housing_units if not self.has_access_to_core(self.housing_units[unit_id], empty_cells)]
+        
+        for unit_id in units_to_merge:
+            # Try to merge with neighboring units
+            if self.attempt_unit_merge(unit_id, empty_cells):
+                return True  # Successful merge and core access provided
 
         return False  # No merge possible, terminal condition
 
-    def can_merge_with_another_unit_for_core_access(self, cell, empty_cells):
-        neighbors = self.get_horizontal_neighbors(cell, self.building_state)
-        neighbors += self.get_vertical_neighbors(cell, self.building_state)
+    def attempt_unit_merge(self, unit_id, empty_cells):
+        current_unit_cells = self.get_cells_for_unit(unit_id)
+        neighbors = self.get_neighbors_for_unit(current_unit_cells)
 
-        for neighbor in neighbors:
-            if neighbor["type"] == "builtup" and neighbor["unit_id"] is not None:
-                neighbor_unit_id = neighbor["unit_id"]
-                neighbor_unit_cells = [c for floor in self.building_state for row in floor for c in row if c["unit_id"] == neighbor_unit_id]
+        for neighbor_unit_id in neighbors:
+            neighbor_unit_cells = self.get_cells_for_unit(neighbor_unit_id)
 
-                # Check if merging creates a valid typology
-                if self.is_valid_merge(cells + neighbor_unit_cells):
-                    if self.has_access_to_core(neighbor_unit_cells, empty_cells):
-                        # Merge this cell into the neighboring unit
-                        for c in cells:
-                            c["unit_id"] = neighbor_unit_id
-                        return True
+            # Check if merging creates a valid typology and resolves core access
+            merged_cells = current_unit_cells + neighbor_unit_cells
+            if self.is_valid_merge(merged_cells) and self.has_access_to_core(merged_cells, empty_cells):
+                # Calculate the reward difference
+                current_unit_reward = self.get_reward_for_unit(current_unit_cells)
+                neighbor_unit_reward = self.get_reward_for_unit(neighbor_unit_cells)
+                new_unit_reward = self.get_reward_for_unit(merged_cells)
+
+                # Update unit IDs for the merged unit
+                for cell in current_unit_cells:
+                    cell["unit_id"] = neighbor_unit_id
+
+                # Update the housing unit dictionary
+                self.housing_units[neighbor_unit_id] = merged_cells
+                del self.housing_units[unit_id]
+
+                # Reward based on the difference
+                self.add_reward(new_unit_reward - (current_unit_reward + neighbor_unit_reward))
+                return True
 
         return False
+    
+    def get_neighbors_for_unit(self, unit_cells):
+        # Collect all neighboring units
+        neighboring_units = set()
 
+        for cell in unit_cells:
+            neighbors = self.get_horizontal_neighbors(cell, self.building_state)
+
+            for neighbor in neighbors:
+                if neighbor["type"] == "builtup" and neighbor["unit_id"] is not None and neighbor["unit_id"] not in neighboring_units:
+                    neighboring_units.add(neighbor["unit_id"])
+
+        return list(neighboring_units)
+    def get_cells_for_unit(self, unit_id):
+        # Return all cells that belong to a specific unit_id
+        return [c for floor in self.building_state for row in floor for c in row if c["unit_id"] == unit_id]
+    
     def is_valid_merge(self, merged_cells):
         # Check the number of cells in the merged unit
         num_cells = len(merged_cells)
@@ -284,6 +354,23 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
             return True
 
         return False
+    
+    def add_reward(self, reward_difference):
+        # Function to add the calculated reward
+        self.cumul_rwd += reward_difference
+
+    def get_reward_for_unit(self, unit_cells):
+        # Determine the reward based on the size or other characteristics of the unit
+        num_cells = len(unit_cells)
+        if num_cells == 2:
+            return 1  # Reward for 2-cell unit
+        elif num_cells == 3:
+            return 3  # Reward for 3-cell unit
+        elif num_cells == 4:
+            return 6  # Reward for 4-cell unit
+        elif num_cells == 5:
+            return 10  # Reward for 5-cell unit
+        return 0
 
     def is_2_cell_unit(self, cells):
     # 2-cell unit: Check if the two cells are adjacent (horizontally or vertically)
@@ -419,11 +506,11 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
     #if any built up cells placed at the top of a empty or courtyard cells 
         
 
-    def check_terminal_conditions(self, building):
-        raise NotImplementedError
+    #def check_terminal_conditions(self, building): (added to evaluate part)
+    #    raise NotImplementedError
     #evaluation of the building is not satisfying
-        if evaluate_building(self,building):
-            terminated = True
+    #    if evaluate_building(self,building):
+    #        terminated = True
     # what we will differ form the evaluate building function
     #if we will go hierarchically, if any housing unit in the completed floors does not private courtyard 
     #if we will go hierarchically, if any housing unit in the completed floors does not has access to vertical core
