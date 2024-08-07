@@ -15,31 +15,6 @@ from matplotlib.patches import Patch, Polygon
 import cv2
 import math
 
-class HousingUnit:
-    def __init__(self, unit_id):
-        self.unit_id = unit_id
-        self.cells = []
-
-    def add_cell(self, cell):
-        self.cells.append(cell)
-
-    def size(self):
-        return len(self.cells)
-
-    def has_direct_access_to_core(self, building_state):
-        core_cells = [cell for floor in building_state 
-                             for row in floor 
-                                 for cell in row 
-                                    if cell["type"] == "core"]
-
-        for cell in self.cells:
-            neighbors = self.get_horizontal_neighbors(self, cell, building_state)
-            for neighbor in neighbors:
-                if neighbor in core_cells:
-                    return True
-        return False
-
-
 class CellularMassingEnv(gym.Env): # is this a registered environment or newly creating? 
     # To get the environment specifications for a registered environment, use gymnasium.spec() so which registered environment we are using?
     #ok ı got the answer we are making our own custom environment
