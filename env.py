@@ -209,7 +209,6 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
     # Assumptions: floor/row/column ids are valid 
     #   -> grid disinda degil
     #   -> coreda degil
-
     def update_housing_units(self, floor_idx, row_idx, column_idx):
         
         current_floor_housing_units = [housing_unit for housing_unit in self.housing_units if housing_unit['floor'] == floor_idx]
@@ -242,9 +241,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
                 # else:
                     # TODO: decide whether ?
                     # terminate ?
-                    # replace current cell with empty cell and give penalty ?
-            
-                
+                    # replace current cell with empty cell and give penalty ?      
 
     def create_new_housing_unit(self, cell):
         new_housing_unit_id = uuid.uuid4()
@@ -262,14 +259,12 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
     def get_housing_unit_by_id(self, id):
         return [housing_unit for housing_unit in self.housing_units if housing_unit['id'] == id][0]
 
-
     def append_cell_to_housing_unit(self, cell_to_append, neighbor_cell):
         housing_unit_id = neighbor_cell["unit_id"]
         housing_unit = self.get_housing_unit_by_id(housing_unit_id)
         cell_to_append["unit_id"] = housing_unit_id
         housing_unit["cells"].append(cell_to_append) 
         
-
     def is_all_neighbors_from_same_housing_unit(self,neighbor_cells):  
         housing_unit_id = neighbor_cells[0]["unit_id"]
         for cell in neighbor_cells:
@@ -277,8 +272,6 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
                 return False, 0
         return True, housing_unit_id
             
-
-
     def evaluate_floor_housing_units(self, new_cell_floor_idx):
         
         current_floor_housing_units = [housing_unit for housing_unit in self.housing_units if housing_unit['floor'] == new_cell_floor_idx]
@@ -300,8 +293,6 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
                 buildup_cells.append(cell)
             elif cell.type == "empty":
                 empty_cells.append(cell)
-
-        
         
         buildup_cells_ratio = len(buildup_cells) / len(flattened_floor_map)
 
@@ -312,55 +303,52 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
 
         return floor_reward
 
-  
     def evaluate_building(self):
         score = 0
         terminated = False
 
+        # # Iterate over the building state to identify and evaluate housing units
+        # for floor_idx, floor in enumerate(self.building_state):
+        #     for row_idx, row in enumerate(floor):
+        #         for column_idx, cell in enumerate(row):
+        #             # We skip cells that are not built-up
+        #             if cell["type"] != "builtup":
+        #                 continue
 
+        #             # Check if the cell is part of an existing housing unit
+        #             # Define merging states for cells that has housing unit already
+        #             if cell["unit_id"] is not None:
+        #                 continue
 
-        # Iterate over the building state to identify and evaluate housing units
-        for floor_idx, floor in enumerate(self.building_state):
-            for row_idx, row in enumerate(floor):
-                for column_idx, cell in enumerate(row):
-                    # We skip cells that are not built-up
-                    if cell["type"] != "builtup":
-                        continue
+        #             # Try to form a valid housing unit starting from this cell
+        #             potential_unit = self.identify_unit_by_typology(cell)
 
-                    # Check if the cell is part of an existing housing unit
-                    # Define merging states for cells that has housing unit already
-                    if cell["unit_id"] is not None:
-                        continue
+        #             if potential_unit:
+        #                 # Assign a new housing unit ID
+        #                 new_unit_id = self.current_housing_unit_id + 1
+        #                 self.current_housing_unit_id = new_unit_id
+        #                 housing_unit = HousingUnit(self, new_unit_id)
 
-                    # Try to form a valid housing unit starting from this cell
-                    potential_unit = self.identify_unit_by_typology(cell)
+        #                 for unit_cell in potential_unit:
+        #                     unit_cell["unit_id"] = new_unit_id
+        #                     housing_unit.add_cell(unit_cell)
 
-                    if potential_unit:
-                        # Assign a new housing unit ID
-                        new_unit_id = self.current_housing_unit_id + 1
-                        self.current_housing_unit_id = new_unit_id
-                        housing_unit = HousingUnit(self, new_unit_id)
+        #                 housing_units[new_unit_id] = housing_unit
 
-                        for unit_cell in potential_unit:
-                            unit_cell["unit_id"] = new_unit_id
-                            housing_unit.add_cell(unit_cell)
+        #                 # Evaluate the newly created housing unit
+        #                 score += self.get_reward_for_unit(housing_unit.cells)
 
-                        housing_units[new_unit_id] = housing_unit
+        #                 # Check if the unit has direct access to the core
+        #                 if not housing_unit.has_direct_access_to_core(self.building_state):
+        #                     terminated = True  # Trigger terminal condition if no core access
+        #                     return score, terminated
 
-                        # Evaluate the newly created housing unit
-                        score += self.get_reward_for_unit(housing_unit.cells)
-
-                        # Check if the unit has direct access to the core
-                        if not housing_unit.has_direct_access_to_core(self.building_state):
-                            terminated = True  # Trigger terminal condition if no core access
-                            return score, terminated
-
-                    # Built-up cells above empty cells trigger a terminal condition
-                    if floor_idx > 0:
-                        below_cell = self.building_state[floor_idx - 1][row_idx][column_idx]
-                        if below_cell["type"] == "empty":
-                            terminated = True  # Trigger termination
-                            return score, terminated
+        #             # Built-up cells above empty cells trigger a terminal condition
+        #             if floor_idx > 0:
+        #                 below_cell = self.building_state[floor_idx - 1][row_idx][column_idx]
+        #                 if below_cell["type"] == "empty":
+        #                     terminated = True  # Trigger termination
+        #                     return score, terminated
 
         return score, terminated  # Return the score and termination status
     
@@ -377,107 +365,107 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
                 return 10  # Reward for 5-cell unit
             return 0
    
-    def identify_unit_by_typology(self, starting_cell):
-        # HH: add the state for housing units neighbors defined before 
+    # def identify_unit_by_typology(self, starting_cell):
+    #     # HH: add the state for housing units neighbors defined before 
        
-        neighbors = self.get_horizontal_neighbors(starting_cell)
+    #     neighbors = self.get_horizontal_neighbors(starting_cell)
 
-        for neighbor in neighbors:
-            if neighbor["type"] == "builtup" and neighbor["unit_id"] is None:
-                # Check for 2-cell unit
-                if self.is_2_cell_unit([starting_cell, neighbor]):
-                    return [starting_cell, neighbor]
+    #     for neighbor in neighbors:
+    #         if neighbor["type"] == "builtup" and neighbor["unit_id"] is None:
+    #             # Check for 2-cell unit
+    #             if self.is_2_cell_unit([starting_cell, neighbor]):
+    #                 return [starting_cell, neighbor]
 
-                # Check for 3-cell L-shaped unit
-                for second_neighbor in self.get_horizontal_neighbors(neighbor):
-                    if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
-                        if self.is_3_cell_unit([starting_cell, neighbor, second_neighbor]):
-                            return [starting_cell, neighbor, second_neighbor]
+    #             # Check for 3-cell L-shaped unit
+    #             for second_neighbor in self.get_horizontal_neighbors(neighbor):
+    #                 if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
+    #                     if self.is_3_cell_unit([starting_cell, neighbor, second_neighbor]):
+    #                         return [starting_cell, neighbor, second_neighbor]
 
-                # Check for 4-cell square unit
-                for second_neighbor in self.get_horizontal_neighbors(neighbor):
-                    if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
-                        for third_neighbor in self.get_horizontal_neighbors(second_neighbor):
-                            if third_neighbor["type"] == "builtup" and third_neighbor["unit_id"] is None:
-                                if self.is_4_cell_unit([starting_cell, neighbor, second_neighbor, third_neighbor]):
-                                    return [starting_cell, neighbor, second_neighbor, third_neighbor]
+    #             # Check for 4-cell square unit
+    #             for second_neighbor in self.get_horizontal_neighbors(neighbor):
+    #                 if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
+    #                     for third_neighbor in self.get_horizontal_neighbors(second_neighbor):
+    #                         if third_neighbor["type"] == "builtup" and third_neighbor["unit_id"] is None:
+    #                             if self.is_4_cell_unit([starting_cell, neighbor, second_neighbor, third_neighbor]):
+    #                                 return [starting_cell, neighbor, second_neighbor, third_neighbor]
 
-                # Check for 5-cell unit (square + 1)
-                for second_neighbor in self.get_horizontal_neighbors(neighbor):
-                    if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
-                        for third_neighbor in self.get_horizontal_neighbors(second_neighbor):
-                            if third_neighbor["type"] == "builtup" and third_neighbor["unit_id"] is None:
-                                for fourth_neighbor in self.get_horizontal_neighbors(third_neighbor):
-                                    if fourth_neighbor["type"] == "builtup" and fourth_neighbor["unit_id"] is None:
-                                        if self.is_5_cell_unit([starting_cell, neighbor, second_neighbor, third_neighbor, fourth_neighbor]):
-                                            return [starting_cell, neighbor, second_neighbor, third_neighbor, fourth_neighbor]
+    #             # Check for 5-cell unit (square + 1)
+    #             for second_neighbor in self.get_horizontal_neighbors(neighbor):
+    #                 if second_neighbor["type"] == "builtup" and second_neighbor["unit_id"] is None:
+    #                     for third_neighbor in self.get_horizontal_neighbors(second_neighbor):
+    #                         if third_neighbor["type"] == "builtup" and third_neighbor["unit_id"] is None:
+    #                             for fourth_neighbor in self.get_horizontal_neighbors(third_neighbor):
+    #                                 if fourth_neighbor["type"] == "builtup" and fourth_neighbor["unit_id"] is None:
+    #                                     if self.is_5_cell_unit([starting_cell, neighbor, second_neighbor, third_neighbor, fourth_neighbor]):
+    #                                         return [starting_cell, neighbor, second_neighbor, third_neighbor, fourth_neighbor]
 
-        return None  # Return None if no valid typology is found
+    #     return None  # Return None if no valid typology is found
 
 
-    def is_2_cell_unit(self, cells):
-    # 2-cell unit: Check if the two cells are adjacent (horizontally or vertically)
-        if len(cells) != 2:
-            return False
+    # def is_2_cell_unit(self, cells):
+    # # 2-cell unit: Check if the two cells are adjacent (horizontally or vertically)
+    #     if len(cells) != 2:
+    #         return False
 
-        cell1, cell2 = cells[0], cells[1]
-        return self.are_adjacent(cell1, cell2)
+    #     cell1, cell2 = cells[0], cells[1]
+    #     return self.are_adjacent(cell1, cell2)
 
-    def is_3_cell_unit(self, cells):
-        # 3-cell L-shaped unit: Check if the three cells form an L shape
-        if len(cells) != 3:
-            return False
+    # def is_3_cell_unit(self, cells):
+    #     # 3-cell L-shaped unit: Check if the three cells form an L shape
+    #     if len(cells) != 3:
+    #         return False
 
-        cell1, cell2, cell3 = cells
-        return self.form_L_shape([cell1, cell2, cell3])
+    #     cell1, cell2, cell3 = cells
+    #     return self.form_L_shape([cell1, cell2, cell3])
 
-    def is_4_cell_unit(self, cells):
-        # 4-cell square unit: Check if the four cells form a square
-        if len(cells) != 4:
-            return False
+    # def is_4_cell_unit(self, cells):
+    #     # 4-cell square unit: Check if the four cells form a square
+    #     if len(cells) != 4:
+    #         return False
 
-        cell1, cell2, cell3, cell4 = cells
-        return self.form_square([cell1, cell2, cell3, cell4])
+    #     cell1, cell2, cell3, cell4 = cells
+    #     return self.form_square([cell1, cell2, cell3, cell4])
 
-    def is_5_cell_unit(self, cells):
-        # 5-cell unit: Check if the cells form a square with one additional cell adjacent to the square
-        if len(cells) != 5:
-            return False
+    # def is_5_cell_unit(self, cells):
+    #     # 5-cell unit: Check if the cells form a square with one additional cell adjacent to the square
+    #     if len(cells) != 5:
+    #         return False
 
-        square_cells = cells[:4]
-        extra_cell = cells[4]
+    #     square_cells = cells[:4]
+    #     extra_cell = cells[4]
 
-        return self.form_square(square_cells) and self.is_adjacent_to_square(extra_cell, square_cells)
+    #     return self.form_square(square_cells) and self.is_adjacent_to_square(extra_cell, square_cells)
 
-    def are_adjacent(self, cell1, cell2):
-        # Check if two cells are adjacent (either horizontally or vertically)
-        return (abs(cell1["row_idx"] - cell2["row_idx"]) == 1 and cell1["column_idx"] == cell2["column_idx"]) or \
-            (abs(cell1["column_idx"] - cell2["column_idx"]) == 1 and cell1["row_idx"] == cell2["row_idx"])
+    # def are_adjacent(self, cell1, cell2):
+    #     # Check if two cells are adjacent (either horizontally or vertically)
+    #     return (abs(cell1["row_idx"] - cell2["row_idx"]) == 1 and cell1["column_idx"] == cell2["column_idx"]) or \
+    #         (abs(cell1["column_idx"] - cell2["column_idx"]) == 1 and cell1["row_idx"] == cell2["row_idx"])
 
-    def form_L_shape(self, cells):
-        # Check if three cells form an L shape
-        cell_positions = [(cell["row_idx"], cell["column_idx"]) for cell in cells]
-        cell_positions.sort()
+    # def form_L_shape(self, cells):
+    #     # Check if three cells form an L shape
+    #     cell_positions = [(cell["row_idx"], cell["column_idx"]) for cell in cells]
+    #     cell_positions.sort()
 
-        return (cell_positions[0][0] == cell_positions[1][0] and cell_positions[1][1] == cell_positions[2][1]) or \
-            (cell_positions[0][1] == cell_positions[1][1] and cell_positions[1][0] == cell_positions[2][0])
+    #     return (cell_positions[0][0] == cell_positions[1][0] and cell_positions[1][1] == cell_positions[2][1]) or \
+    #         (cell_positions[0][1] == cell_positions[1][1] and cell_positions[1][0] == cell_positions[2][0])
 
-    def form_square(self, cells):
-        # Check if four cells form a square
-        if len(cells) != 4:
-            return False
+    # def form_square(self, cells):
+    #     # Check if four cells form a square
+    #     if len(cells) != 4:
+    #         return False
 
-        rows = sorted([cell["row_idx"] for cell in cells])
-        cols = sorted([cell["column_idx"] for cell in cells])
+    #     rows = sorted([cell["row_idx"] for cell in cells])
+    #     cols = sorted([cell["column_idx"] for cell in cells])
 
-        return rows[0] == rows[1] and rows[2] == rows[3] and cols[0] == cols[2] and cols[1] == cols[3]
+    #     return rows[0] == rows[1] and rows[2] == rows[3] and cols[0] == cols[2] and cols[1] == cols[3]
 
-    def is_adjacent_to_square(self, extra_cell, square_cells):
-        # Check if the extra cell is adjacent to the square
-        for cell in square_cells:
-            if self.are_adjacent(cell, extra_cell):
-                return True
-        return False
+    # def is_adjacent_to_square(self, extra_cell, square_cells):
+    #     # Check if the extra cell is adjacent to the square
+    #     for cell in square_cells:
+    #         if self.are_adjacent(cell, extra_cell):
+    #             return True
+    #     return False
 
 
     def get_horizontal_neighbors(self, cell):
@@ -567,7 +555,6 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
             floor[width_center_2][length_center_2]["type"] = "core"
 
         return init_building_state
-
     
     def render(self, mode="rgb_array"): 
         assert mode in ["human", "rgb_array"], "Invalid mode, must be either 'human' or 'rgb_array'" 
