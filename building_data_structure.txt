@@ -14,3 +14,90 @@ cell: Dict{
     unit_id: 1, # the residential unit id that the cell belongs to, null if not in any unit
     neighbors: [...ids], # ids of the neighboring cells
 }
+
+{
+    "housing_units": [
+        {
+            "id": 999,
+            "floor": 1,
+            "cells": [
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 999
+                },
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 999
+                },
+            ]
+        },
+        {
+            "id": 123,
+            "floor": 1,
+            "cells": [
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+            ]
+        },
+        {
+            "id": 123,
+            "floor": 4,
+            "cells": [
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+                {
+                    "id": 345,
+                    "floor": 1,
+                    "column": 2,
+                    "row": 3,
+                    "type": "block",
+                    "unitId": 456
+                },
+            ]
+        }
+    ]
+}
