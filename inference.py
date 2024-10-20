@@ -1,0 +1,123 @@
+import os
+import cv2
+import random
+import string
+import datetime
+import time
+
+import ray
+from ray import tune
+from ray.rllib.algorithms.algorithm import Algorithm
+from ray.rllib.policy.policy import Policy
+from ray.rllib.models.catalog import ModelCatalog
+from nets import (
+    MLPActorModel, MLPQModel, 
+    GCNActorModel, GCNQModel, 
+    GCNPolicyModel, 
+    GATActorModel, GATQModel, 
+    GATPolicyModel, 
+    FeaStPolicyModel,
+)
+from action_dist import BetaDist
+from ray.tune.registry import register_env
+
+from env import (
+    CellularMassingEnv,
+)
+
+
+def generate_run_id(length=8):
+    # Generate a random string of letters and digits
+    random_string = ''.join(random.choices(string.ascii_letters + string.digits, k=length))
+    # Get the current timestamp
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    # Combine the timestamp with the random string
+    random_id = f"{timestamp}_{random_string}"
+
+    return random_id
+
+# Environment config
+run_id = generate_run_id()
+log_dir = f"./logs/renders/inference-{run_id}/"  # Replace with your own dir
+# Make dir if it doesn't exist
+os.makedirs(log_dir, exist_ok=True)
+
+env_name = "cellular-massing-env-v0"
+env_config = {  
+    "name": env_name,
+    "directory": log_dir,
+    "n_floors": 5,
+    "n_cells_length": 16, 
+    "n_cells_width": 16,
+    "max_steps": 200,  # max steps per episode
+    "version": 'mlp', 
+    "use_her": False, 
+} 
+tune.register_env(env_name, lambda config: CellularMassingEnv(config))
+
+# Initialize Ray
+ray.init(ignore_reinit_error=True)
+
+# register custom models
+ModelCatalog.register_custom_model("actor_mlp_net", MLPActorModel)
+ModelCatalog.register_custom_model("q_mlp_net", MLPQModel)
+ModelCatalog.register_custom_model("actor_gcn_net", GCNActorModel)
+ModelCatalog.register_custom_model("q_gcn_net", GCNQModel)
+ModelCatalog.register_custom_model("actor_gat_net", GATActorModel)
+ModelCatalog.register_custom_model("q_gat_net", GATQModel)
+ModelCatalog.register_custom_model("gcn_policy_net", GCNPolicyModel)
+ModelCatalog.register_custom_model("gat_policy_net", GATPolicyModel)
+ModelCatalog.register_custom_model("feast_policy_net", FeaStPolicyModel)
+ModelCatalog.register_custom_model("feast_policy_0", FeaStPolicyModel)
+ModelCatalog.register_custom_model("feast_policy_1", FeaStPolicyModel)
+# register custom distribution
+ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
+
+# Path to the checkpoint (replace with your checkpoint path)
+checkpoint_path = "./checkpoint_000001"
+# Restore the trained model
+algo = Algorithm.from_checkpoint(checkpoint_path)
+
+# Inference
+env = CellularMassingEnv(env_config)
+
+render_mode = "human"  # "human" or "rgb_array" 
+
+num_episodes = 1
+for _ in range(num_episodes):
+    episode_reward = 0
+    done = {"__all__": False}
+    truncated = {"__all__": False}
+    obs, _ = env.reset()
+    # print(obs['nodes'].shape)
+    # start_time = time.time()
+
+    while not (done["__all__"] or truncated["__all__"]):
+        action = algo.compute_single_action(
+            obs=obs,
+            explore=True,
+            policy_id="default_policy",  # <- default value
+        )
+        
+        # print(len(action))
+        # print(action)  # debug
+        obs, reward, done, truncated, _ = env.step(action)
+
+        # log renders
+        frame = env.render(mode=render_mode)  
+        if render_mode == "rgb_array":
+            cv2.imwrite(f"{log_dir}{env.eps}-{env.stp}.png", frame)
+        
+        # episode_reward += reward
+    
+    # end_time = time.time()
+
+    # Calculate elapsed time
+    # elapsed_time = end_time - start_time
+    # print("Elapsed Step Time:", elapsed_time, "seconds")
+
+    # print(f"Episode reward: {episode_reward}")
+
+# Close the environment and shutdown Ray
+env.close()
+ray.shutdown()

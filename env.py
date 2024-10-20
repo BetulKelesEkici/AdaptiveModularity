@@ -163,7 +163,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         # else:
         self.building_state[floor_idx][row_idx][column_idx]["type"] = room_type_name
         # self.building_state[floor_idx][row_idx][column_idx]["orientation"] = orientation_name
-        #evaluation and terminal conditions via objects
+        # evaluation and terminal conditions via objects
 
 
         self.update_housing_units(floor_idx, row_idx, column_idx)
@@ -573,7 +573,7 @@ class CellularMassingEnv(gym.Env): # is this a registered environment or newly c
         fig, ax = plt.subplots(figsize=(10, 8))
 
         # Add cells to 3D space
-        # HH: Add building visualization code here 
+        # HH: Add building visualization code here
         
         reward = float("{0:.2f}".format(self.rwd))
         
