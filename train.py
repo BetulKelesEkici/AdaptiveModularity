@@ -271,32 +271,6 @@ def train_agent(args):
 
     # agent config
     if args.rl_algo == "PPO":
-        # Each policy can have a different configuration (including custom model).
-        def gen_policy(i):
-            custom_policy_config = dict(
-                custom_model=f"feast_policy_{i}",
-                custom_model_config=dict(
-                    hidden_dim=64,
-                    num_layers=3,
-                    num_heads=2,
-                ),
-                custom_action_dist="beta_dist",
-            )
-            config = PPOConfig.overrides(
-                model=custom_policy_config, 
-                gamma=0.95,
-            )
-
-            return PolicySpec(config=config)
-
-        # Setup PPO with an ensemble of `num_policies` different policies. args.num_policies
-        policies = {f"policy_{i}": gen_policy(i) for i in range(2)}
-        policy_ids = list(policies.keys())
-
-        def policy_mapping_fn(agent_id, episode, worker, **kwargs):
-            pol_id  = {"room_01": policy_ids[0], "room_02": policy_ids[1]}[agent_id]
-            return pol_id
-
         config = (  
             PPOConfig()
             .environment(
@@ -329,13 +303,9 @@ def train_agent(args):
                 _disable_preprocessor_api=True,
                 _disable_initialize_loss_from_dummy_batch=False,
             )
-            .multi_agent(
-                policies=policies,
-                policy_mapping_fn=policy_mapping_fn,
-            )
             .training(
                 _enable_learner_api=False,
-                # model=ppo_model_config,
+                model=ppo_model_config,
                 gamma=0.95,
                 train_batch_size=4000,
                 lr=0.00019624377830090747, 

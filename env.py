@@ -201,6 +201,7 @@ class CellularMassingEnv(gym.Env):
             self.performance, done = self.b.evaluate_building(floor_idx)
             state = self.get_observation()
             self.rwd = self.gamma * self.performance - self.prev_performance
+            self.rwd = self.gamma * self.performance - self.prev_performance
             # if the function works same whay we are dividing according to model version? will the funtions differ?
 
         else:
