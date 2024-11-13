@@ -49,7 +49,7 @@ def parse_arguments():
     parser.add_argument(
         "--model_arch",
         choices=["GCN", "GAT", "FeaSt", "MLP"],
-        default="FeaSt",
+        default="MLP",
         type=str,
         help="Choice of architecture of deep learning model to use during training."
     )
@@ -91,7 +91,7 @@ def parse_arguments():
     parser.add_argument(
         "--version", 
         choices=["mlp", "gnn"],
-        default="gnn", 
+        default="mlp", 
         type=str, 
         help="Version of the flp gym environment."
     )
@@ -121,7 +121,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--use_her",
-        default=True,
+        default=False,
         type=bool,
         help="Enable Hindsight Experience Replay (HER)."
     )
