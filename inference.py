@@ -46,9 +46,9 @@ env_name = "cellular-massing-env-v0"
 env_config = {  
     "name": env_name,
     "directory": log_dir,
-    "n_floors": 5,
-    "n_cells_length": 16, 
-    "n_cells_width": 16,
+    "number_of_floors": 5,
+    "number_of_columns": 16, 
+    "number_of_rows": 16,
     "max_steps": 200,  # max steps per episode
     "version": 'mlp', 
     "use_her": False, 

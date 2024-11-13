@@ -156,9 +156,9 @@ def train_agent(args):
     env_config = {  
         "name": env_name,
         "directory": log_dir,
-        "n_floors": args.n_floors,
-        "n_cells_length": args.n_cells_length, 
-        "n_cells_width": args.n_cells_width,
+        "number_of_floors": args.n_floors,
+        "number_of_columns": args.n_cells_length, 
+        "number_of_rows": args.n_cells_width,
         "max_steps": args.max_steps,  # max steps per episode
         "version": args.version, 
         "use_her": args.use_her, 

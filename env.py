@@ -195,12 +195,12 @@ class CellularMassingEnv(gym.Env):
         if self.version == "mlp":
             self.performance, done = self.b.evaluate_building(floor_idx)
             state = self.get_observation()  # get current observation
-            self.rwd = self.gamma * self.performance - self.prev_performance
+            self.rwd = self.gamma * (self.performance - self.prev_performance) # TODO: should be add paranthesis for calculation prio 
 
         elif self.version == "gnn":
             self.performance, done = self.b.evaluate_building(floor_idx)
             state = self.get_observation()
-            self.rwd = self.gamma * self.performance - self.prev_performance
+            self.rwd = self.gamma * (self.performance - self.prev_performance)
             # if the function works same whay we are dividing according to model version? will the funtions differ?
 
         else:
@@ -211,7 +211,7 @@ class CellularMassingEnv(gym.Env):
         # update cummulative reward
         self.cumul_rwd += self.rwd
         # update previous performance value with current one
-        self.prev_performance = self.performance
+        self.prev_performance = self.performance 
         # how performance function works and diff from reward?
 
         # print(f"eps {self.eps}, stp {self.stp}, score {self.performance}, rwd {self.rwd}, cumulRwd {self.cumul_rwd}")  # debug
@@ -342,7 +342,9 @@ class CellularMassingEnv(gym.Env):
         ax.set_zlabel('Z')
         
         reward = float("{0:.2f}".format(self.rwd))
-        title_str = f"Ep {self.eps} | Stp {self.stp} | Rwd {reward}"
+        cum_reward = float("{0:.2f}".format(self.cumul_rwd))
+        
+        title_str = f"Ep {self.eps} | Stp {self.stp} | Rwd {reward} | Cum_Rwd {cum_reward}"
         plt.title(title_str, fontsize=14, fontweight="bold")
         
         # Set the view angle
@@ -361,34 +363,35 @@ class CellularMassingEnv(gym.Env):
         self.isopen = False
 
 
-env_config = {
-    "name": "CellularMassing-v0",
-    "version": "mlp",
-    "directory": "/path/to/env/files",
-    "max_steps": 100,
-    "number_of_floors": 10,
-    "number_of_columns": 10,
-    "number_of_rows": 10,
-}
+# env_config = {
+#     "name": "CellularMassing-v0",
+#     "version": "mlp",
+#     "directory": "/path/to/env/files",
+#     "max_steps": 100,
+#     "number_of_floors": 10,
+#     "number_of_columns": 10,
+#     "number_of_rows": 10,
+# }
 
-myEnv = CellularMassingEnv(env_config)
+# myEnv = CellularMassingEnv(env_config)
 
-# Reset environment to start new episode
-obs, _ = myEnv.reset()
+# # Reset environment to start new episode
+# obs, _ = myEnv.reset()
 
-# Make 500 random steps with dummy actions
-for _ in range(500):
-    # Generate random action values between -1 and 1
-    action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
+# # Make 500 random steps with dummy actions
+# for _ in range(500):
+#     # Generate random action values between -1 and 1
+#     action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
     
-    # Take step in environment
-    obs, reward, done, truncated, info = myEnv.step(action)
-    frame = myEnv.render(mode="human")
+#     # Take step in environment
+#     obs, reward, done, truncated, info = myEnv.step(action)
     
-    print(f"Action: {action}")
-    print(f"Reward: {reward}")
-    print(f"Observation shape: {obs.shape}")
-    print(f"Observation: {obs}")
+#     print(f"Action: {action}")
+#     print(f"Reward: {reward}")
+#     print(f"Observation shape: {obs.shape}")
+#     print(f"Observation: {obs}")
+
+#     frame = myEnv.render(mode="human")
     
-    if done:
-        break
+#     if done:
+#         break
