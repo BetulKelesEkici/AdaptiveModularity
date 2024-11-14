@@ -13,11 +13,11 @@ class Building:
         self.number_of_rows = number_of_rows
 
         self.housing_units = []
-        self.reward_building_by_floors = []
-        self.available_cells_for_builtups = []
-        self.available_cells_for_corridors = []
-        self.init_building_state = self.make_init_building_state()
-        self.building_state = self.init_building_state.copy()
+        # self.initial_available_cells = self.init_initial_available_cells()
+        self.available_cells_for_builtups = self.init_initial_available_cells()
+        self.available_cells_for_corridors = self.init_initial_available_cells()
+        # self.init_building_state = self.make_init_building_state()
+        self.building_state = self.make_init_building_state()
         self.building_reward_by_floors = {}
 
     def make_init_building_state(self):
@@ -54,6 +54,13 @@ class Building:
             self.init_set_neigbors_availability(center_cell_4, init_building_state)
 
         return init_building_state
+    
+    def init_initial_available_cells(self):
+        initial_available_cells = {}
+        for floor_idx in range(self.number_of_floors):
+            initial_available_cells[floor_idx] = []
+        return initial_available_cells
+
 
     def init_set_neigbors_availability(self, cell, building_state):
         temp_available_neigbors = self.get_horizontal_neighbors(cell, building_state)
@@ -61,8 +68,8 @@ class Building:
             if cell.type != CORE_TYPE:
                 cell.set_availability_for_builtups(True)
                 cell.set_availability_for_corridors(True)
-                self.available_cells_for_builtups.append(cell)
-                self.available_cells_for_corridors.append(cell)
+                self.available_cells_for_builtups[cell.floor_idx].append(cell)
+                self.available_cells_for_corridors[cell.floor_idx].append(cell)
 
     def perform_action(self, floor_idx, row_idx, column_idx, new_type):
         current_cell = self.building_state[floor_idx][row_idx][column_idx]
@@ -77,8 +84,8 @@ class Building:
                 self.set_floor_availability(floor_idx) # 2
 
     def set_floor_availability(self, floor_idx):
-        self.available_cells_for_builtups = [] #
-        self.available_cells_for_corridors = []
+        self.available_cells_for_builtups[floor_idx] = [] #
+        self.available_cells_for_corridors[floor_idx] = []
 
         for row in self.building_state[floor_idx]:
             for cell in row:
@@ -90,9 +97,9 @@ class Building:
                         for neighbor in neighbors
                     ):
                         cell.set_availability_for_corridors(True)
-                        self.available_cells_for_corridors.append(cell)
+                        self.available_cells_for_corridors[floor_idx].append(cell)
                         cell.set_availability_for_builtups(True)
-                        self.available_cells_for_builtups.append(cell)
+                        self.available_cells_for_builtups[floor_idx].append(cell)
                     else:
                         temp_is_available_for_builtups = False
                         for neighbor in neighbors:
@@ -107,7 +114,7 @@ class Building:
                                     temp_is_available_for_builtups = True
                         if temp_is_available_for_builtups:
                             cell.set_availability_for_builtups(True)
-                            self.available_cells_for_builtups.append(cell)
+                            self.available_cells_for_builtups[floor_idx].append(cell)
                         else:
                             cell.set_availability_for_builtups(False)
                 else:
@@ -162,7 +169,7 @@ class Building:
                     #     for cell in decided_housing_unit.cells:
                     #         if cell.is_available_for_corridors == False:
                     #             cell.set_availability_for_builtups(False)
-                    #             self.available_cells_for_builtups.remove(cell)
+                    #             self.available_cells_for_builtups[floor_id].remove(cell)
 
                 else:
                     self.create_new_housing_unit(current_cell, horizontal_neighbors)
@@ -184,9 +191,10 @@ class Building:
             )
 
     def get_housing_unit_by_id(self, id):
-        print('---')
-        print(self.housing_units)
-        print(id)
+        # print('-----> ' + str(id))
+        # for i in range(len(self.housing_units)):
+        #     print(self.housing_units[i])
+            
         return [
             housing_unit for housing_unit in self.housing_units if housing_unit.id == id
         ][0]
@@ -235,7 +243,7 @@ class Building:
                     neighbor_housing_units_cuboid_rates = []
 
                     for neighbor_housing_unit in neighbor_housing_units:
-                        temp_housing_unit_cells = neighbor_housing_unit.cells.copy()
+                        temp_housing_unit_cells = neighbor_housing_unit.cells.copy() #TODO: potentional issue of copy
                         temp_housing_unit_cells.append(cell_to_append)
                         candidate_housing_unit_cuboid_rate = (
                             self.calculate_housing_unit_cuboid_rate(
@@ -379,62 +387,62 @@ class Building:
 
         return reward_by_unit
 
-    def create_building_state_floor_from_grid(self, grid_string, floor_idx=0):
-        # Split the grid_string into rows
-        rows = grid_string.strip().split("\n")
+    # def create_building_state_floor_from_grid(self, grid_string, floor_idx=0):
+    #     # Split the grid_string into rows
+    #     rows = grid_string.strip().split("\n")
 
-        # Initialize the 2D array to store the objects
-        grid = []
+    #     # Initialize the 2D array to store the objects
+    #     grid = []
 
-        # Iterate over each row
-        for row_index, row in enumerate(rows):
-            # List to store the parsed row objects
-            parsed_row = []
+    #     # Iterate over each row
+    #     for row_index, row in enumerate(rows):
+    #         # List to store the parsed row objects
+    #         parsed_row = []
 
-            cellCharCount = 3
-            # Iterate through the row 3 (cellCharCount) characters at a time
-            i = 0
-            while i < len(row):
-                cell_str = row[i : i + cellCharCount]
+    #         cellCharCount = 3
+    #         # Iterate through the row 3 (cellCharCount) characters at a time
+    #         i = 0
+    #         while i < len(row):
+    #             cell_str = row[i : i + cellCharCount]
 
-                cell_type = None
-                unit_id = None
+    #             cell_type = None
+    #             unit_id = None
 
-                # Check for different types of cells
-                if cell_str == "[ ]":
-                    cell_type = EMPTY_TYPE
-                elif cell_str == "[¤]":
-                    cell_type = CORRIDOR_TYPE
-                elif cell_str == "[©]":
-                    cell_type = CORE_TYPE
-                elif (
-                    cell_str.startswith("[")
-                    and cell_str.endswith("]")
-                    and cell_str[1].isdigit()
-                ):
-                    unit_id = int(cell_str[1])
-                    cell_type = BUILTUP_TYPE
-                else:
-                    raise ValueError(
-                        "Given map is not valid! Error on: <<" + cell_str + ">>"
-                    )
+    #             # Check for different types of cells
+    #             if cell_str == "[ ]":
+    #                 cell_type = EMPTY_TYPE
+    #             elif cell_str == "[¤]":
+    #                 cell_type = CORRIDOR_TYPE
+    #             elif cell_str == "[©]":
+    #                 cell_type = CORE_TYPE
+    #             elif (
+    #                 cell_str.startswith("[")
+    #                 and cell_str.endswith("]")
+    #                 and cell_str[1].isdigit()
+    #             ):
+    #                 unit_id = int(cell_str[1])
+    #                 cell_type = BUILTUP_TYPE
+    #             else:
+    #                 raise ValueError(
+    #                     "Given map is not valid! Error on: <<" + cell_str + ">>"
+    #                 )
 
-                parsed_row.append(
-                    Cell(
-                        cell_type,
-                        floor_idx,
-                        row_index,
-                        i / cellCharCount,  # coords on the floor plate grid
-                        unit_id=unit_id,
-                    )
-                )
+    #             parsed_row.append(
+    #                 Cell(
+    #                     cell_type,
+    #                     floor_idx,
+    #                     row_index,
+    #                     i / cellCharCount,  # coords on the floor plate grid
+    #                     unit_id=unit_id,
+    #                 )
+    #             )
 
-                # Move to the next cell (increment by 3 (cellCharCount) characters)
-                i += cellCharCount
+    #             # Move to the next cell (increment by 3 (cellCharCount) characters)
+    #             i += cellCharCount
 
-            # Append the parsed row to the grid
-            grid.append(parsed_row)
-        self.building_state[floor_idx] = grid
+    #         # Append the parsed row to the grid
+    #         grid.append(parsed_row)
+    #     self.building_state[floor_idx] = grid
 
     def get_horizontal_neighbors(self, cell, building_state):
         horizontal_neighbors = []
@@ -471,9 +479,12 @@ class Building:
             print()
 
     def reset_building(self):
+        print("===== RESET ===============================================================================================")
+        Housing_unit.last_housing_unit_id = 0 
+        Cell.last_cell_id = 0
         self.housing_units = []
-        self.reward_building_by_floors = []
-        self.available_cells_for_builtups = []
-        self.available_cells_for_corridors = []
-        self.building_state = self.init_building_state.copy()
+        self.building_state = self.make_init_building_state()
+        self.available_cells_for_builtups = self.init_initial_available_cells()
+        self.available_cells_for_corridors = self.init_initial_available_cells()
         self.building_reward_by_floors = {}
+

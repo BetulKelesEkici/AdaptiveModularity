@@ -216,7 +216,7 @@ class CellularMassingEnv(gym.Env):
         # how performance function works and diff from reward?
 
         # print(f"eps {self.eps}, stp {self.stp}, score {self.performance}, rwd {self.rwd}, cumulRwd {self.cumul_rwd}")  # debug
-        self.b.print_floor_state(floor_idx)
+        # self.b.print_floor_state(floor_idx)
 
         if self.version == "mlp":
             return state.astype(np.float32), self.rwd, done, truncated, {}
@@ -368,35 +368,35 @@ class CellularMassingEnv(gym.Env):
         self.isopen = False
 
 
-env_config = {
-    "name": "CellularMassing-v0",
-    "version": "mlp",
-    "directory": "/path/to/env/files",
-    "max_steps": 200,
-    "number_of_floors": 8,
-    "number_of_columns": 16,
-    "number_of_rows": 16,
-}
+# env_config = {
+#     "name": "CellularMassing-v0",
+#     "version": "mlp",
+#     "directory": "/path/to/env/files",
+#     "max_steps": 200,
+#     "number_of_floors": 8,
+#     "number_of_columns": 16,
+#     "number_of_rows": 16,
+# }
 
-myEnv = CellularMassingEnv(env_config)
+# myEnv = CellularMassingEnv(env_config)
 
-# Reset environment to start new episode
-obs, _ = myEnv.reset()
+# # Reset environment to start new episode
+# obs, _ = myEnv.reset()
 
-# Make 500 random steps with dummy actions
-for _ in range(500):
-    # Generate random action values between -1 and 1
-    action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
+# # Make 500 random steps with dummy actions
+# for _ in range(500):
+#     # Generate random action values between -1 and 1
+#     action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
     
-    # Take step in environment
-    obs, reward, done, truncated, info = myEnv.step(action)
+#     # Take step in environment
+#     obs, reward, done, truncated, info = myEnv.step(action)
     
-    print(f"Action: {action}")
-    print(f"Reward: {reward}")
-    print(f"Observation shape: {obs.shape}")
-    print(f"Observation: {obs}")
+#     print(f"Action: {action}")
+#     print(f"Reward: {reward}")
+#     print(f"Observation shape: {obs.shape}")
+#     print(f"Observation: {obs}")
 
-    frame = myEnv.render(mode="human")
+#     frame = myEnv.render(mode="human")
     
-    if done:
-        break
+#     if done:
+#         break

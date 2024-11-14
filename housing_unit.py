@@ -14,3 +14,13 @@ class Housing_unit:
     def append_cell(self, cell):
         self.cells.append(cell)
         cell.unit_id = self.id
+
+    def __str__(self) -> str:
+        return (
+            "HousingUnit => id: "
+            + str(self.id)
+            + " | floor: "
+            + str(self.floor)
+            + " | cells: "
+            + str(self.cells)
+        )
