@@ -60,7 +60,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--n_floors", 
-        default=5, 
+        default=8, 
         type=int, 
         help="Number of floors in the building."
     )

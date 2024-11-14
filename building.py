@@ -72,12 +72,12 @@ class Building:
                 self.update_housing_units(current_cell)
                 self.set_floor_availability(floor_idx)
 
-            elif new_type == CORRIDOR_TYPE and current_cell.is_available_for_corridors:
+            elif new_type == CORRIDOR_TYPE and current_cell.is_available_for_corridors: #
                 current_cell.update_cell_type(new_type)
-                self.set_floor_availability(floor_idx)
+                self.set_floor_availability(floor_idx) # 2
 
     def set_floor_availability(self, floor_idx):
-        self.available_cells_for_builtups = []
+        self.available_cells_for_builtups = [] #
         self.available_cells_for_corridors = []
 
         for row in self.building_state[floor_idx]:
@@ -97,7 +97,7 @@ class Building:
                         temp_is_available_for_builtups = False
                         for neighbor in neighbors:
                             if neighbor.type == BUILTUP_TYPE:
-                                neighbor_housing_unit = self.get_housing_unit_by_id(
+                                neighbor_housing_unit = self.get_housing_unit_by_id( # 1
                                     neighbor.unit_id
                                 )
                                 if (
@@ -184,6 +184,9 @@ class Building:
             )
 
     def get_housing_unit_by_id(self, id):
+        print('---')
+        print(self.housing_units)
+        print(id)
         return [
             housing_unit for housing_unit in self.housing_units if housing_unit.id == id
         ][0]
