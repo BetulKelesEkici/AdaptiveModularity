@@ -106,8 +106,8 @@ if __name__ == '__main__':
         "name": "cellular-massing-env-v0",
         "directory": './',
         "number_of_floors": 10,
-        "number_of_columns": 17,
-        "number_of_rows": 17,
+        "number_of_columns": 10,
+        "number_of_rows": 10,
         "max_steps": 200,  # max steps per episode
         "version": 'mlp', 
     }

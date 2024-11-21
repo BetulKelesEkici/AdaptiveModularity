@@ -182,8 +182,8 @@ class CellularMassingEnv(gym.Env):
         )
         cell_type = ACTION_SPACE_CELL_TYPES[cell_type_id]
 
-        print(f"\nAttempting action:")
-        print(f"Floor: {floor_idx}, Row: {row_idx}, Column: {column_idx}, Type: {cell_type}")
+        # print(f"\nAttempting action:")
+        # print(f"Floor: {floor_idx}, Row: {row_idx}, Column: {column_idx}, Type: {cell_type}")
         
         # perform action
         self.b.perform_action(floor_idx, row_idx, column_idx, cell_type)
@@ -373,9 +373,9 @@ class CellularMassingEnv(gym.Env):
 #     "version": "mlp",
 #     "directory": "/path/to/env/files",
 #     "max_steps": 200,
-#     "number_of_floors": 8,
-#     "number_of_columns": 16,
-#     "number_of_rows": 16,
+#     "number_of_floors": 10,
+#     "number_of_columns": 10,
+#     "number_of_rows": 10,
 # }
 
 # myEnv = CellularMassingEnv(env_config)

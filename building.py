@@ -269,36 +269,60 @@ class Building:
         return item["cuboid_rate"]
 
     def calculate_housing_unit_cuboid_rate(self, housing_unit_cells):
+        if len(housing_unit_cells) > 1:
 
-        locations = []
-        max_column_idx = 0
-        max_row_idx = 0
-        min_column_idx = math.inf
-        min_row_idx = math.inf
+            # Maksimum ve minimum değerleri hesapla
+            max_column_idx = 0
+            max_row_idx = 0
+            min_column_idx = math.inf
+            min_row_idx = math.inf
 
-        for cell in housing_unit_cells:
-            if cell.column_idx > max_column_idx:
-                max_column_idx = cell.column_idx
-            if cell.column_idx < min_column_idx:
-                min_column_idx = cell.column_idx
-            if cell.row_idx > max_row_idx:
-                max_row_idx = cell.row_idx
-            if cell.row_idx < min_row_idx:
-                min_row_idx = cell.row_idx
+            for cell in housing_unit_cells:
+                if cell.column_idx > max_column_idx:
+                    max_column_idx = cell.column_idx
+                if cell.column_idx < min_column_idx:
+                    min_column_idx = cell.column_idx
+                if cell.row_idx > max_row_idx:
+                    max_row_idx = cell.row_idx
+                if cell.row_idx < min_row_idx:
+                    min_row_idx = cell.row_idx
 
-        area = abs(
-            ((max_column_idx - min_column_idx + 1) * (max_row_idx - min_row_idx + 1))
-        )
-        linearity = max(
-            (max_column_idx - min_column_idx + 1), (max_row_idx - min_row_idx + 1)
-        )
-        number_of_cells = len(housing_unit_cells)
+            # Alan ve lineerlik hesaplaması
+            bounding_width = abs(max_column_idx - min_column_idx) + 1
+            bounding_height = abs(max_row_idx - min_row_idx) + 1
+            area = bounding_width * bounding_height
+            linearity = max(bounding_width, bounding_height)
+            number_of_cells = len(housing_unit_cells)
 
-        # might be optimized
-        cuboid_rate = number_of_cells / (area * linearity)
+            # Doldurma etkinliği (Fill Efficiency)
+            fill_efficiency = number_of_cells / area
+            linearity_penalty = 0
+            if fill_efficiency == 1:
+                  # Linearity Penalty (uzun tek boyutlu yapılar için daha yüksek ceza)
+                if bounding_width == 1 or bounding_height == 1:
+                    if number_of_cells == 2:
+                        linearity_penalty = 0.1  # 2 hücre için düşük ceza
+                    elif number_of_cells == 3:
+                        linearity_penalty = 0.4  # 3 hücre için daha yüksek ceza
+                    else:
+                        linearity_penalty = 0.6  # Daha uzun tek boyutlu yapılar için yüksek ceza
+            
+            # Kompaktlık (Compactness)
+            compactness = fill_efficiency * (1 - linearity_penalty)
+
+            if fill_efficiency == 1:
+                cuboid_rate = compactness
+            else:
+            # # Final Cuboid Rate Hesaplama
+                cuboid_rate = compactness * 0.7
+
+            # Cuboid rate'i sınırlamalar dahilinde tut
+            cuboid_rate = max(0, min(cuboid_rate, 1))
+        else :
+            cuboid_rate, area, linearity = 0, 1 ,0
 
         return cuboid_rate, area, linearity
-
+    
     def evaluate_building(self, floor_idx):
         floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
 
@@ -356,16 +380,16 @@ class Building:
         builtup_cells_ratio = len(builtup_cells) / len(flattened_floor_map)
 
         if builtup_cells_ratio <= 0.6:
-            floor_reward += builtup_cells_ratio * 100
+            floor_reward += builtup_cells_ratio * 400
         else:
-            floor_reward += (builtup_cells_ratio - 0.6) * -100
+            floor_reward += (builtup_cells_ratio - 0.6) * -400
 
         corridor_cells_ratio = len(corridor_cells) / len(flattened_floor_map)
 
-        if corridor_cells_ratio <= 0.1:
-            floor_reward += corridor_cells_ratio * 100
+        if corridor_cells_ratio <= 0.2:
+            floor_reward += corridor_cells_ratio * 400
         else:
-            floor_reward += (corridor_cells_ratio - 0.1) * -100
+            floor_reward += (corridor_cells_ratio - 0.1) * -400
 
         return floor_reward, terminated
 
@@ -374,16 +398,24 @@ class Building:
         # Determine the reward based on the size or other characteristics of the unit
         reward_by_unit = 0
         num_cells = len(housing_unit.cells)
-        reward_by_unit += (len(housing_unit.cells) - 1) * 2
+        if num_cells == 1:
+            reward_by_unit += 8
+        else:
+            reward_by_unit += num_cells * 8
 
         cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
             housing_unit.cells
         )
-        reward_by_unit += cuboid_rate * 10
+        if cuboid_rate >0.5 and num_cells > 1:
+            reward_by_unit += cuboid_rate * 10
+        elif cuboid_rate <= 0.5 and num_cells > 1: reward_by_unit = reward_by_unit - (abs(1 - cuboid_rate) * 10)
 
-        # BONUS POINTS FOR PERFECT CUBOIDS
-        if area == num_cells and linearity <= 3:
-            reward_by_unit += num_cells * 5
+        
+
+        # # BONUS POINTS FOR PERFECT CUBOIDS
+        if num_cells > 1 and area == num_cells and linearity <= 2:
+            reward_by_unit += num_cells * 2
+
 
         return reward_by_unit
 
@@ -479,7 +511,6 @@ class Building:
             print()
 
     def reset_building(self):
-        print("===== RESET ===============================================================================================")
         Housing_unit.last_housing_unit_id = 0 
         Cell.last_cell_id = 0
         self.housing_units = []

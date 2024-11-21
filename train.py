@@ -35,7 +35,7 @@ def parse_arguments():
 
     parser.add_argument(
         "--run_id",
-        default="ppo_beta_feast_01",
+        default="ppo_beta_mlp_01",
         type=str,
         help="Experiment ID for logging and saving purposes."
     )
@@ -60,25 +60,25 @@ def parse_arguments():
     )
     parser.add_argument(
         "--n_floors", 
-        default=8, 
+        default=10, 
         type=int, 
         help="Number of floors in the building."
     )
     parser.add_argument(
         "--n_cells_length", 
-        default=16, 
+        default=10, 
         type=int, 
         help="Number of cells at the length of the building."
     )
     parser.add_argument(
         "--n_cells_width", 
-        default=16, 
+        default=10, 
         type=int, 
         help="Number of cells at the width of the building."
     )
     parser.add_argument(
         "--max_steps", 
-        default=200, 
+        default=1000, 
         type=int, 
         help="Maximum steps per episode."
     )
