@@ -86,13 +86,13 @@ render_mode = "human"  # "human" or "rgb_array"
 num_episodes = 1
 for _ in range(num_episodes):
     episode_reward = 0
-    done = {"__all__": False}
-    truncated = {"__all__": False}
+    done = False
+    truncated = False
     obs, _ = env.reset()
     # print(obs['nodes'].shape)
     # start_time = time.time()
 
-    while not (done["__all__"] or truncated["__all__"]):
+    while not (done or truncated):
         action = algo.compute_single_action(
             obs=obs,
             explore=True,
