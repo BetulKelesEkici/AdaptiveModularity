@@ -65,8 +65,8 @@ class CellularMassingEnv(gym.Env):
         )  # fix initial building part
 
         self.encoded_types = np.linspace(
-            self.min_obs, 
-            self.max_obs, 
+            self.min_obs,
+            self.max_obs,
             len(CELL_TYPES)
         ).tolist()
 
@@ -121,7 +121,7 @@ class CellularMassingEnv(gym.Env):
         self.b.reset_building()
         # get initial performance evaluation
         # hierarchically we will go floor by floor
-        self.performance, _ = self.b.evaluate_building(0)  # todo: add floor ıdx
+        self.performance, _ = self.b.evaluate_building(0, 'reset')  # todo: add floor ıdx
         self.prev_performance = self.performance
 
         if self.version == "mlp":
@@ -184,21 +184,22 @@ class CellularMassingEnv(gym.Env):
 
         # print(f"\nAttempting action:")
         # print(f"Floor: {floor_idx}, Row: {row_idx}, Column: {column_idx}, Type: {cell_type}")
-        
+
         # perform action
-        self.b.perform_action(floor_idx, row_idx, column_idx, cell_type)
-        
+        action_result = self.b.perform_action(floor_idx, row_idx, column_idx, cell_type)
+        # self.b.print_floor_state(floor_idx)
+
         # terminate episode when max steps is reached
         truncated = self.stp >= self.max_steps
 
         # get current observation
         if self.version == "mlp":
-            self.performance, done = self.b.evaluate_building(floor_idx)
+            self.performance, done = self.b.evaluate_building(floor_idx, action_result)
             state = self.get_observation()  # get current observation
             self.rwd = self.gamma * self.performance - self.prev_performance
 
         elif self.version == "gnn":
-            self.performance, done = self.b.evaluate_building(floor_idx)
+            self.performance, done = self.b.evaluate_building(floor_idx, action_result)
             state = self.get_observation()
             self.rwd = self.gamma * self.performance - self.prev_performance
             self.rwd = self.gamma * self.performance - self.prev_performance
@@ -212,7 +213,7 @@ class CellularMassingEnv(gym.Env):
         # update cummulative reward
         self.cumul_rwd += self.rwd
         # update previous performance value with current one
-        self.prev_performance = self.performance 
+        self.prev_performance = self.performance
         # how performance function works and diff from reward?
 
         # print(f"eps {self.eps}, stp {self.stp}, score {self.performance}, rwd {self.rwd}, cumulRwd {self.cumul_rwd}")  # debug
@@ -230,17 +231,17 @@ class CellularMassingEnv(gym.Env):
     def get_observation(self):
         if self.version != "mlp":
             raise ValueError("This observation function is only for MLP version")
-        
+
         # Initialize observation array with zeros
         obs = np.zeros(self.obs_dim, dtype=np.float32)
-        
+
         # Flatten the 3D building state into 1D array
         idx = 0
         for floor_idx in range(self.b.number_of_floors):
             for row_idx in range(self.b.number_of_rows):
                 for col_idx in range(self.b.number_of_columns):
                     cell = self.b.building_state[floor_idx][row_idx][col_idx]
-                    
+
                     # Encode cell type
                     if cell.type == EMPTY_TYPE:
                         cell_type_encoding = self.encoded_types[0]
@@ -250,32 +251,32 @@ class CellularMassingEnv(gym.Env):
                         cell_type_encoding = self.encoded_types[2]
                     elif cell.type == CORE_TYPE:
                         cell_type_encoding = self.encoded_types[3]
-                    
+
                     # Add availability information
                     if cell.is_available_for_builtups:
                         builtup_avail = 1.0
                     else:
                         builtup_avail = 0.0
-                        
+
                     if cell.is_available_for_corridors:
                         corridor_avail = 1.0
                     else:
                         corridor_avail = 0.0
-                    
+
                     # Normalize unit ID if present
                     if cell.unit_id is not None:
                         unit_id = float(cell.unit_id) / max(1, len(self.b.housing_units))
                     else:
                         unit_id = 0.0
-                    
+
                     # Pack the cell information into the observation
                     obs[idx] = cell_type_encoding
                     obs[idx + 1] = builtup_avail
                     obs[idx + 2] = corridor_avail
                     obs[idx + 3] = unit_id
-                    
+
                     idx += 4
-        
+
         return obs
 
     def render(self, mode="rgb_array"):
@@ -297,11 +298,11 @@ class CellularMassingEnv(gym.Env):
     def make_screen(self):
         fig = plt.figure(figsize=(12, 8))
         ax = fig.add_subplot(111, projection='3d')
-        
+
         # Create arrays for voxel positions and colors
         voxels = np.zeros((self.number_of_rows, self.number_of_columns, self.number_of_floors), dtype=bool)
         colors = np.empty(voxels.shape + (4,))  # RGBA colors
-        
+
         # Define a list of colors for different units
         unit_colors = [
             (0.8, 0.2, 0.2),  # red
@@ -311,17 +312,17 @@ class CellularMassingEnv(gym.Env):
             (0.8, 0.2, 0.8),  # magenta
             (0.2, 0.8, 0.8),  # cyan
         ]
-        
+
         # Fill the voxel and color arrays based on building state
         for floor_idx in range(self.number_of_floors):
             for row_idx in range(self.number_of_rows):
                 for col_idx in range(self.number_of_columns):
                     cell = self.b.building_state[floor_idx][row_idx][col_idx]
-                    
+
                     # Set voxel to True if cell is not empty
                     if cell.type != EMPTY_TYPE:
                         voxels[row_idx, col_idx, floor_idx] = True
-                        
+
                         if cell.type == BUILTUP_TYPE:
                             if cell.unit_id is not None:
                                 # Use unit_id to determine color from unit_colors
@@ -333,35 +334,35 @@ class CellularMassingEnv(gym.Env):
                             colors[row_idx, col_idx, floor_idx] = (0.94, 0.64, 0.11, 1.0)  # Orange
                         elif cell.type == CORRIDOR_TYPE:
                             colors[row_idx, col_idx, floor_idx] = (0.7, 0.78, 0.76, 1.0)  # Light gray
-        
+
         # Plot voxels
         ax.voxels(voxels, facecolors=colors, edgecolor='k', alpha=0.9)
 
         ax.set_xlim(0, self.number_of_rows)
-        ax.set_ylim(0, self.number_of_columns) 
+        ax.set_ylim(0, self.number_of_columns)
         ax.set_zlim(0, self.number_of_floors)
 
         # Set labels and title
         ax.set_xlabel('X')
         ax.set_ylabel('Y')
         ax.set_zlabel('Z')
-        
+
         reward = float("{0:.2f}".format(self.rwd))
         cum_reward = float("{0:.2f}".format(self.cumul_rwd))
-        
+
         title_str = f"Ep {self.eps} | Stp {self.stp} | Rwd {reward} | Cum_Rwd {cum_reward}"
         plt.title(title_str, fontsize=14, fontweight="bold")
-        
+
         # Set the view angle
         ax.view_init(elev=30, azim=45)
-        
+
         # Adjust the plot layout
         plt.tight_layout()
-        
+
         # Convert plot to numpy array
         frame = plt2arr(fig)
         plt.close(fig)
-        
+
         return frame
 
     def close(self):
@@ -387,16 +388,16 @@ class CellularMassingEnv(gym.Env):
 # for _ in range(500):
 #     # Generate random action values between -1 and 1
 #     action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
-    
+
 #     # Take step in environment
 #     obs, reward, done, truncated, info = myEnv.step(action)
-    
+
 #     print(f"Action: {action}")
 #     print(f"Reward: {reward}")
 #     print(f"Observation shape: {obs.shape}")
 #     print(f"Observation: {obs}")
 
 #     frame = myEnv.render(mode="human")
-    
+
 #     if done:
 #         break

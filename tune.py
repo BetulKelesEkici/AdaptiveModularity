@@ -1,9 +1,9 @@
-import os 
+import os
 import random
 import string
 import datetime
 import argparse
-import ray 
+import ray
 from ray import tune, air
 from ray.tune.logger import pretty_print
 from ray.rllib.algorithms.ppo import PPOConfig
@@ -11,11 +11,11 @@ from ray.rllib.algorithms.sac import SACConfig
 from ray.rllib.models.catalog import ModelCatalog
 from action_dist import BetaDist
 from nets import (
-    MLPActorModel, MLPQModel, 
-    GCNActorModel, GCNQModel, 
-    GCNPolicyModel, 
-    GATActorModel, GATQModel, 
-    GATPolicyModel, 
+    MLPActorModel, MLPQModel,
+    GCNActorModel, GCNQModel,
+    GCNPolicyModel,
+    GATActorModel, GATQModel,
+    GATPolicyModel,
     FeaStPolicyModel,
 )
 # from ray.tune.search.bayesopt import BayesOptSearch
@@ -59,39 +59,39 @@ def parse_arguments():
         help="Experiment tracking uri for MLflow logging callback."
     )
     parser.add_argument(
-        "--n_floors", 
-        default=10, 
-        type=int, 
+        "--n_floors",
+        default=10,
+        type=int,
         help="Number of floors in the building."
     )
     parser.add_argument(
-        "--n_cells_length", 
-        default=10, 
-        type=int, 
+        "--n_cells_length",
+        default=10,
+        type=int,
         help="Number of cells at the length of the building."
     )
     parser.add_argument(
-        "--n_cells_width", 
-        default=10, 
-        type=int, 
+        "--n_cells_width",
+        default=10,
+        type=int,
         help="Number of cells at the width of the building."
     )
     parser.add_argument(
-        "--max_steps", 
-        default=1000, 
-        type=int, 
+        "--max_steps",
+        default=1000,
+        type=int,
         help="Maximum steps per episode."
     )
     parser.add_argument(
-        "--train_log_eps_freq", 
-        default=100, 
-        type=int, 
+        "--train_log_eps_freq",
+        default=100,
+        type=int,
         help="Frequency for logging during training."
     )
     parser.add_argument(
-        "--version", 
-        default="mlp", 
-        type=str, 
+        "--version",
+        default="mlp",
+        type=str,
         help="Version of the flp gym environment."
     )
     parser.add_argument(
@@ -101,15 +101,15 @@ def parse_arguments():
         help="Enable Hindsight Experience Replay (HER)."
     )
     parser.add_argument(
-        "--training_iterations", 
-        default=50, 
-        type=int, 
+        "--training_iterations",
+        default=50,
+        type=int,
         help="Number of training iterations."
     )
     parser.add_argument(
-        "--training_timesteps", 
-        default=1e6, 
-        type=int, 
+        "--training_timesteps",
+        default=1e6,
+        type=int,
         help="Number of timesteps collected during training."
     )
     parser.add_argument(
@@ -125,9 +125,9 @@ def parse_arguments():
         help="Number of environment instances per worker."
     )
     parser.add_argument(
-        "--num_trials", 
-        default=2000, 
-        type=int, 
+        "--num_trials",
+        default=2000,
+        type=int,
         help="Number of tuning trials."
     )
     parser.add_argument(
@@ -142,7 +142,7 @@ def parse_arguments():
 def generate_run_id(length=8):
     # Generate a random string of letters and digits
     random_string = ''.join(random.choices(string.ascii_letters + string.digits, k=length))
-    
+
     # Get the current timestamp
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -159,26 +159,26 @@ def tune_agent(args):
     log_dir = f"./logs/renders/{args.version}-{run_id}/"
     # Make dir if it doesn't exist
     os.makedirs(log_dir, exist_ok=True)
-    
+
     env_name = "cellular-massing-env-v0"
 
-    env_config = {  
+    env_config = {
         "name": env_name,
         "directory": log_dir,
         "number_of_floors": args.n_floors,
-        "number_of_columns": args.n_cells_length, 
+        "number_of_columns": args.n_cells_length,
         "number_of_rows": args.n_cells_width,
         "max_steps": args.max_steps, # max steps per episode
-        "version": args.version, 
-        "use_her": args.use_her, 
-    } 
-    
-    # envrionment instance 
+        "version": args.version,
+        "use_her": args.use_her,
+    }
+
+    # envrionment instance
     env = CellularMassingEnv(env_config)
-    # Register custom environment 
+    # Register custom environment
     tune.register_env(env_name, lambda config: CellularMassingEnv(config))
 
-    # register custom models 
+    # register custom models
     ModelCatalog.register_custom_model("actor_mlp_net", MLPActorModel)
     ModelCatalog.register_custom_model("q_mlp_net", MLPQModel)
     ModelCatalog.register_custom_model("actor_gcn_net", GCNActorModel)
@@ -193,8 +193,8 @@ def tune_agent(args):
     # register custom distribution
     ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
-    
-    # model config 
+
+    # model config
     if args.model_arch == "GCN":
         policy_model_config = dict(
             custom_model="actor_gcn_net",
@@ -253,12 +253,12 @@ def tune_agent(args):
         ppo_model_config = dict(
             fcnet_hiddens=[tune.choice([32, 64, 128, 256]), tune.choice([32, 64, 128, 256])],
             # free_log_std=True,
-            custom_action_dist="beta_dist",
+            # custom_action_dist="beta_dist",
         )
-    
+
 
     if args.rl_algo == "PPO":
-        config = (  
+        config = (
             PPOConfig()
             .environment(
                 env=CellularMassingEnv,
@@ -273,14 +273,14 @@ def tune_agent(args):
             #     rollout_fragment_length=200,
             #     create_env_on_local_worker=True,
                 batch_mode="truncate_episodes",  # "complete_episodes",
-            ) 
-            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0))) 
-            .framework("torch") 
+            )
+            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0)))
+            .framework("torch")
             .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR
-            # .evaluation( 
+            # .evaluation(
             #     evaluation_num_workers=1,
-            #     evaluation_interval=100000, 
-            #     evaluation_duration=1, 
+            #     evaluation_interval=100000,
+            #     evaluation_duration=1,
             #     evaluation_duration_unit="episodes",
             #     evaluation_parallel_to_training=True,
             # )
@@ -297,7 +297,7 @@ def tune_agent(args):
                 lr=tune.loguniform(5e-6, 3e-3),  # tune
                 use_critic=True,
                 use_gae=True,
-                lambda_=tune.uniform(0.9, 1.0),  # tune
+                lambda_=tune.uniform(0.9, 1.0),  # tuneX
                 use_kl_loss=True,
                 kl_coeff=tune.choice([0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]),  # tune
                 kl_target=tune.uniform(3e-3, 3e-2),  # tune
@@ -311,7 +311,7 @@ def tune_agent(args):
                 grad_clip=tune.choice([None, 0.1, 0.2, 0.3, 0.4]),  # tune
                 grad_clip_by=tune.choice(['value', 'norm', 'global_norm']),  # tune
             )
-        ) 
+        )
     elif args.rl_algo == "SAC":
         # SAC agent config
         config = (
@@ -322,7 +322,7 @@ def tune_agent(args):
                 observation_space=env.observation_space,
                 action_space=env.action_space,
                 normalize_actions=True,
-            ) 
+            )
             .rollouts(
                 num_rollout_workers=args.num_rollout_workers,
                 num_envs_per_worker=args.num_envs_per_worker,
@@ -330,17 +330,17 @@ def tune_agent(args):
                 # preprocessor_pref=None,
                 # create_env_on_local_worker=True,
                 batch_mode="truncate_episodes",  # "complete_episodes",
-            ) 
-            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0))) 
-            .framework("torch") 
-            .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR 
-            # .evaluation( 
+            )
+            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0)))
+            .framework("torch")
+            .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR
+            # .evaluation(
             #     evaluation_num_workers=1,
-            #     evaluation_interval=100000, 
-            #     evaluation_duration=1, 
+            #     evaluation_interval=100000,
+            #     evaluation_duration=1,
             #     evaluation_duration_unit="episodes",
             #     evaluation_parallel_to_training=True,
-            # ) 
+            # )
             .rl_module(_enable_rl_module_api=False)
             .experimental(
                 _disable_preprocessor_api=False,
@@ -356,8 +356,8 @@ def tune_agent(args):
                 train_batch_size=tune.choice([128, 256, 512, 1024, 2048]),  # tune
                 num_steps_sampled_before_learning_starts=tune.choice([1000, 1500, 2000, 4000, 8000, 10000]),  # tune
                 twin_q=True,
-                tau=tune.loguniform(1e-7, 1e-1),  # tune 
-                initial_alpha=tune.choice([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]),  # tune 
+                tau=tune.loguniform(1e-7, 1e-1),  # tune
+                initial_alpha=tune.choice([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]),  # tune
                 target_entropy="auto",
                 n_step=tune.choice([1, 2, 4, 8, 16, 32, 64, 128]),  # tune
                 store_buffer_in_checkpoints=False,
@@ -369,11 +369,11 @@ def tune_agent(args):
                     "prioritized_replay": tune.choice([True, False]),  # tune
                     "prioritized_replay_alpha": tune.choice([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),  # tune
                     "prioritized_replay_beta": tune.choice([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]),  # tune
-                    "prioritized_replay_eps": tune.loguniform(1e-7, 1e-2),  # tune 
+                    "prioritized_replay_eps": tune.loguniform(1e-7, 1e-2),  # tune
                     # Whether to compute priorities already on the remote worker side.
                     "worker_side_prioritization": False,
                 },
-                training_intensity=None, 
+                training_intensity=None,
                 clip_actions=False,
                 grad_clip=None,
                 optimization_config={
@@ -389,18 +389,18 @@ def tune_agent(args):
 
     # search algorithm
     # optimizer = HEBOSearch(
-    #     metric="episode_reward_mean", 
+    #     metric="episode_reward_mean",
     #     mode="max",
     #     max_concurrent=args.max_concurrent,
     # )
 
     # optimizer = DragonflySearch(
-    #     metric="episode_reward_mean", 
+    #     metric="episode_reward_mean",
     #     mode="max",
     # )
 
     optimizer = HyperOptSearch(
-        metric="episode_reward_mean", 
+        metric="episode_reward_mean",
         mode="max",
     )
 
@@ -409,7 +409,7 @@ def tune_agent(args):
         max_t = args.training_iterations,
         grace_period = 25,
     )
-    
+
     tuner = tune.Tuner(
         args.rl_algo,
         tune_config=tune.TuneConfig(
