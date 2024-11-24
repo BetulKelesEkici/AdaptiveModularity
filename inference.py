@@ -74,7 +74,7 @@ ModelCatalog.register_custom_model("feast_policy_1", FeaStPolicyModel)
 ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
 # Path to the checkpoint (replace with your checkpoint path)
-checkpoint_path = "/Users/mansurmuazekici/ray_results/ppo_beta_mlp_01/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025"
+checkpoint_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025"
 # Restore the trained model
 algo = Algorithm.from_checkpoint(checkpoint_path)
 
