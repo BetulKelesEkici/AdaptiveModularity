@@ -5,6 +5,7 @@ import string
 import datetime
 import time
 
+import numpy as np
 import ray
 from ray import tune
 from ray.rllib.algorithms.algorithm import Algorithm
@@ -19,6 +20,7 @@ from nets import (
     FeaStPolicyModel,
 )
 from action_dist import BetaDist
+from scipy.stats import beta
 from ray.tune.registry import register_env
 
 from env import (
@@ -74,9 +76,11 @@ ModelCatalog.register_custom_model("feast_policy_1", FeaStPolicyModel)
 ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
 # Path to the checkpoint (replace with your checkpoint path)
-checkpoint_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025"
+checkpoint_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025/"
+policy_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025/policies/default_policy"
 # Restore the trained model
-algo = Algorithm.from_checkpoint(checkpoint_path)
+# algo = Algorithm.from_checkpoint(checkpoint_path)
+policy = Policy.from_checkpoint(policy_path)
 
 # Inference
 env = CellularMassingEnv(env_config)
@@ -89,22 +93,35 @@ for _ in range(num_episodes):
     done = False
     truncated = False
     obs, _ = env.reset()
-    print()
-    print(obs)
-    print()
+    # print()
+    # print(obs)
+    # print()
     # print(obs['nodes'].shape)
     # start_time = time.time()
 
     while not (done or truncated):
-        action = algo.compute_single_action(
+        action, _, model_out = policy.compute_single_action(
             obs=obs,
             explore=True,
-            policy_id="default_policy",  # <- default value
         )
 
         # print(len(action))
-        # print(action)  # debug
-        obs, reward, done, truncated, _ = env.step(action)
+        print(action)  # debug
+
+        # Convert actions to beta distribution outputs
+        beta_actions = []
+        for a in action:
+            # Clip action to [0,1] range since beta distribution is defined on this interval
+            a = np.clip(a, 0, 1)
+            # Use scipy.stats beta distribution with parameters derived from the action
+            # Using alpha=a*10+1 and beta=(1-a)*10+1 to get a peaked distribution around the action value
+            beta_dist = beta.rvs(a*10+1, (1-a)*10+1, size=1)[0]
+            beta_actions.append(beta_dist)
+        
+        # print(len(beta_actions))
+        print(beta_actions)  # debug
+
+        obs, reward, done, truncated, _ = env.step(beta_actions)
 
         # log renders
         frame = env.render(mode=render_mode)
