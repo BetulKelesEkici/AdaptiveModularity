@@ -3,7 +3,7 @@ import argparse
 import random
 import string
 import datetime
-import ray 
+import ray
 from ray import tune
 from ray.rllib.policy.policy import PolicySpec
 from ray.rllib.algorithms.ppo import PPOConfig
@@ -14,11 +14,11 @@ from ray.rllib.algorithms.sac import SACConfig
 from action_dist import BetaDist
 from ray.rllib.models.catalog import ModelCatalog
 from nets import (
-    MLPActorModel, MLPQModel, 
-    GCNActorModel, GCNQModel, 
-    GCNPolicyModel, 
-    GATActorModel, GATQModel, 
-    GATPolicyModel, 
+    MLPActorModel, MLPQModel,
+    GCNActorModel, GCNQModel,
+    GCNPolicyModel,
+    GATActorModel, GATQModel,
+    GATPolicyModel,
     FeaStPolicyModel,
 )
 from ray.tune.logger import pretty_print
@@ -59,52 +59,52 @@ def parse_arguments():
         help="Experiment tracking uri for MLflow logging callback."
     )
     parser.add_argument(
-        "--n_floors", 
-        default=10, 
-        type=int, 
+        "--n_floors",
+        default=10,
+        type=int,
         help="Number of floors in the building."
     )
     parser.add_argument(
-        "--n_cells_length", 
-        default=10, 
-        type=int, 
+        "--n_cells_length",
+        default=10,
+        type=int,
         help="Number of cells at the length of the building."
     )
     parser.add_argument(
-        "--n_cells_width", 
-        default=10, 
-        type=int, 
+        "--n_cells_width",
+        default=10,
+        type=int,
         help="Number of cells at the width of the building."
     )
     parser.add_argument(
-        "--max_steps", 
-        default=1000, 
-        type=int, 
+        "--max_steps",
+        default=1000,
+        type=int,
         help="Maximum steps per episode."
     )
     parser.add_argument(
-        "--train_log_eps_freq", 
-        default=100, 
-        type=int, 
+        "--train_log_eps_freq",
+        default=100,
+        type=int,
         help="Frequency for logging during training."
     )
     parser.add_argument(
-        "--version", 
+        "--version",
         choices=["mlp", "gnn"],
-        default="mlp", 
-        type=str, 
+        default="mlp",
+        type=str,
         help="Version of the flp gym environment."
     )
     parser.add_argument(
-        "--training_iterations", 
-        default=100000, 
-        type=int, 
+        "--training_iterations",
+        default=100000,
+        type=int,
         help="Number of training iterations."
     )
     parser.add_argument(
-        "--training_timesteps", 
-        default=1e6, 
-        type=int, 
+        "--training_timesteps",
+        default=1e6,
+        type=int,
         help="Number of timesteps collected during training."
     )
     parser.add_argument(
@@ -131,7 +131,7 @@ def parse_arguments():
 def generate_run_id(length=8):
         # Generate a random string of letters and digits
         random_string = ''.join(random.choices(string.ascii_letters + string.digits, k=length))
-        
+
         # Get the current timestamp
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -153,23 +153,23 @@ def train_agent(args):
 
     env_name = "cellular-massing-env-v0"
 
-    env_config = {  
+    env_config = {
         "name": env_name,
         "directory": log_dir,
         "number_of_floors": args.n_floors,
-        "number_of_columns": args.n_cells_length, 
+        "number_of_columns": args.n_cells_length,
         "number_of_rows": args.n_cells_width,
         "max_steps": args.max_steps,  # max steps per episode
-        "version": args.version, 
-        "use_her": args.use_her, 
-    } 
-    
-    # envrionment instance 
+        "version": args.version,
+        "use_her": args.use_her,
+    }
+
+    # envrionment instance
     env = CellularMassingEnv(env_config)
-    # Register custom environment 
+    # Register custom environment
     tune.register_env(env_name, lambda config: CellularMassingEnv(config))
 
-    # register custom models 
+    # register custom models
     ModelCatalog.register_custom_model("actor_mlp_net", MLPActorModel)
     ModelCatalog.register_custom_model("q_mlp_net", MLPQModel)
     ModelCatalog.register_custom_model("actor_gcn_net", GCNActorModel)
@@ -184,7 +184,7 @@ def train_agent(args):
     # register custom distribution
     ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
-    # model config 
+    # model config
     if args.model_arch == "GCN":
         policy_model_config = dict(
             custom_model="actor_gcn_net",
@@ -263,15 +263,15 @@ def train_agent(args):
             ),
         )
         ppo_model_config = dict(
-            fcnet_hiddens=[128, 128, 128],
+            fcnet_hiddens=(256, 256),
             fcnet_activation='relu',
             # free_log_std=True,
-            custom_action_dist="beta_dist",
+            # custom_action_dist="beta_dist",
         )
 
     # agent config
     if args.rl_algo == "PPO":
-        config = (  
+        config = (
             PPOConfig()
             .environment(
                 env=CellularMassingEnv,
@@ -287,14 +287,14 @@ def train_agent(args):
             #     rollout_fragment_length=200,
             #     create_env_on_local_worker=True,
                 batch_mode="truncate_episodes",  # "complete_episodes",
-            ) 
-            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0))) 
-            .framework("torch") 
+            )
+            .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0)))
+            .framework("torch")
             .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR
-            # .evaluation( 
+            # .evaluation(
             #     evaluation_num_workers=1,
-            #     evaluation_interval=100000, 
-            #     evaluation_duration=1, 
+            #     evaluation_interval=100000,
+            #     evaluation_duration=1,
             #     evaluation_duration_unit="episodes",
             #     evaluation_parallel_to_training=True,
             # )
@@ -306,9 +306,9 @@ def train_agent(args):
             .training(
                 _enable_learner_api=False,
                 model=ppo_model_config,
-                gamma=0.95,
+                gamma=0.9842687739789878,
                 train_batch_size=4000,
-                lr=0.00019624377830090747, 
+                lr=0.0008691445748135844,
                 # lr_schedule=[
                 #     [0, 3e-4],
                 #     [1e6, 3e-5],
@@ -317,21 +317,21 @@ def train_agent(args):
                 # ],
                 use_critic=True,
                 use_gae=True,
-                lambda_=0.9307073864296117, 
+                lambda_=0.9810424980745822,
                 use_kl_loss=True,
-                kl_coeff=0.8,
-                kl_target=0.02377227348730773, 
-                sgd_minibatch_size=256, 
-                num_sgd_iter=18, 
+                kl_coeff=0.3,
+                kl_target=0.02688527962079113,
+                sgd_minibatch_size=128,
+                num_sgd_iter=19,
                 shuffle_sequences=True,
-                vf_loss_coeff=0.8478097343725098,
-                entropy_coeff=0.0012870531593956779, 
-                clip_param=0.3,
+                vf_loss_coeff=0.5691987096171126,
+                entropy_coeff=0.0019545164435679366,
+                clip_param=0.2,
                 vf_clip_param=10.0,
                 grad_clip=None,  # None, 0.1, 0.2, 0.3, 0.4,
                 grad_clip_by='value',  # 'global_norm', # 'norm',  # 'value', 'norm', 'global_norm'
             )
-        ) 
+        )
 
     elif args.rl_algo == "SAC":
         if args.use_her:
@@ -355,10 +355,10 @@ def train_agent(args):
                 .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0)))
                 .framework("torch")
                 .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR
-                # .evaluation( 
+                # .evaluation(
                 #     evaluation_num_workers=1,
-                #     evaluation_interval=100000, 
-                #     evaluation_duration=1, 
+                #     evaluation_interval=100000,
+                #     evaluation_duration=1,
                 #     evaluation_duration_unit="episodes",
                 #     evaluation_parallel_to_training=True,
                 # )
@@ -434,14 +434,14 @@ def train_agent(args):
                     # preprocessor_pref=None,
                     # create_env_on_local_worker=True,
                     batch_mode="truncate_episodes",  # "complete_episodes",
-                ) 
+                )
                 .resources(num_gpus=int(os.environ.get("RLLIB_NUM_GPUS", 0)))
                 .framework("torch")
                 .debugging(log_level="ERROR")  # DEBUG, INFO, WARN, or ERROR
-                # .evaluation( 
+                # .evaluation(
                 #     evaluation_num_workers=1,
-                #     evaluation_interval=100000, 
-                #     evaluation_duration=1, 
+                #     evaluation_interval=100000,
+                #     evaluation_duration=1,
                 #     evaluation_duration_unit="episodes",
                 #     evaluation_parallel_to_training=True,
                 # )
@@ -499,7 +499,7 @@ def train_agent(args):
         name=args.run_id,
         # to specify num of timesteps "timesteps_total": args.training_timesteps
         # training budget  specify num episodes "episodes_total": 100
-        stop={"training_iteration": args.training_iterations},  
+        stop={"training_iteration": args.training_iterations},
         checkpoint_freq=args.train_log_eps_freq,  # logging frequency
         # storage_path="./",
         config=config,  # algorithm config

@@ -11,11 +11,11 @@ from ray.rllib.algorithms.algorithm import Algorithm
 from ray.rllib.policy.policy import Policy
 from ray.rllib.models.catalog import ModelCatalog
 from nets import (
-    MLPActorModel, MLPQModel, 
-    GCNActorModel, GCNQModel, 
-    GCNPolicyModel, 
-    GATActorModel, GATQModel, 
-    GATPolicyModel, 
+    MLPActorModel, MLPQModel,
+    GCNActorModel, GCNQModel,
+    GCNPolicyModel,
+    GATActorModel, GATQModel,
+    GATPolicyModel,
     FeaStPolicyModel,
 )
 from action_dist import BetaDist
@@ -43,16 +43,16 @@ log_dir = f"./logs/renders/inference-{run_id}/"  # Replace with your own dir
 os.makedirs(log_dir, exist_ok=True)
 
 env_name = "cellular-massing-env-v0"
-env_config = {  
+env_config = {
     "name": env_name,
     "directory": log_dir,
-    "number_of_floors": 5,
-    "number_of_columns": 16, 
-    "number_of_rows": 16,
-    "max_steps": 200,  # max steps per episode
-    "version": 'mlp', 
-    "use_her": False, 
-} 
+    "number_of_floors": 10,
+    "number_of_columns": 10,
+    "number_of_rows": 10,
+    "max_steps": 1000,  # max steps per episode
+    "version": 'mlp',
+    "use_her": False,
+}
 tune.register_env(env_name, lambda config: CellularMassingEnv(config))
 
 # Initialize Ray
@@ -74,14 +74,14 @@ ModelCatalog.register_custom_model("feast_policy_1", FeaStPolicyModel)
 ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
 # Path to the checkpoint (replace with your checkpoint path)
-checkpoint_path = "./checkpoint_000001"
+checkpoint_path = "/Users/mansurmuazekici/ray_results/ppo_beta_mlp_01/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025"
 # Restore the trained model
 algo = Algorithm.from_checkpoint(checkpoint_path)
 
 # Inference
 env = CellularMassingEnv(env_config)
 
-render_mode = "human"  # "human" or "rgb_array" 
+render_mode = "human"  # "human" or "rgb_array"
 
 num_episodes = 1
 for _ in range(num_episodes):
@@ -89,6 +89,9 @@ for _ in range(num_episodes):
     done = False
     truncated = False
     obs, _ = env.reset()
+    print()
+    print(obs)
+    print()
     # print(obs['nodes'].shape)
     # start_time = time.time()
 
@@ -98,18 +101,18 @@ for _ in range(num_episodes):
             explore=True,
             policy_id="default_policy",  # <- default value
         )
-        
+
         # print(len(action))
         # print(action)  # debug
         obs, reward, done, truncated, _ = env.step(action)
 
         # log renders
-        frame = env.render(mode=render_mode)  
+        frame = env.render(mode=render_mode)
         if render_mode == "rgb_array":
             cv2.imwrite(f"{log_dir}{env.eps}-{env.stp}.png", frame)
-        
+
         # episode_reward += reward
-    
+
     # end_time = time.time()
 
     # Calculate elapsed time

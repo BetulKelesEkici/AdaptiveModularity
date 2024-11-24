@@ -54,7 +54,7 @@ class Building:
             self.init_set_neigbors_availability(center_cell_4, init_building_state)
 
         return init_building_state
-    
+
     def init_initial_available_cells(self):
         initial_available_cells = {}
         for floor_idx in range(self.number_of_floors):
@@ -82,6 +82,12 @@ class Building:
             elif new_type == CORRIDOR_TYPE and current_cell.is_available_for_corridors: #
                 current_cell.update_cell_type(new_type)
                 self.set_floor_availability(floor_idx) # 2
+            else:
+                # available olmayan secerse
+                return "invalid_action"
+        else :
+            # dolu bi yeri secerse
+            return "invalid_action"
 
     def set_floor_availability(self, floor_idx):
         self.available_cells_for_builtups[floor_idx] = [] #
@@ -194,7 +200,7 @@ class Building:
         # print('-----> ' + str(id))
         # for i in range(len(self.housing_units)):
         #     print(self.housing_units[i])
-            
+
         return [
             housing_unit for housing_unit in self.housing_units if housing_unit.id == id
         ][0]
@@ -306,7 +312,7 @@ class Building:
                         linearity_penalty = 0.4  # 3 hücre için daha yüksek ceza
                     else:
                         linearity_penalty = 0.6  # Daha uzun tek boyutlu yapılar için yüksek ceza
-            
+
             # Kompaktlık (Compactness)
             compactness = fill_efficiency * (1 - linearity_penalty)
 
@@ -322,9 +328,16 @@ class Building:
             cuboid_rate, area, linearity = 0, 1 ,0
 
         return cuboid_rate, area, linearity
-    
-    def evaluate_building(self, floor_idx):
+
+    def evaluate_building(self, floor_idx, action_result):
+        # if action_result == "reset":
+        #     # print("==== Reset!")
+        #     return 1, False
+
         floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
+
+        # print("==================================================")
+        # print("==== Floor reward: ", floor_reward)
 
         # Safely store the reward in the dictionary
         self.building_reward_by_floors[floor_idx] = {"reward_by_floor": floor_reward}
@@ -334,6 +347,16 @@ class Building:
             for floor in self.building_reward_by_floors.values()
         )
 
+        # print("==== Total score: ", score)
+
+
+
+        # if action_result == "invalid_action":
+        #     print("==== Invalid action! -> ", score - 10)
+        #     return -10, terminated
+
+
+        # return score + 10, terminated
         return score, terminated
 
     # Return the score and termination status
@@ -410,11 +433,11 @@ class Building:
             reward_by_unit += cuboid_rate * 10
         elif cuboid_rate <= 0.5 and num_cells > 1: reward_by_unit = reward_by_unit - (abs(1 - cuboid_rate) * 10)
 
-        
+
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
         if num_cells > 1 and area == num_cells and linearity <= 2:
-            reward_by_unit += num_cells * 2
+            reward_by_unit += num_cells * 4
 
 
         return reward_by_unit
@@ -511,11 +534,10 @@ class Building:
             print()
 
     def reset_building(self):
-        Housing_unit.last_housing_unit_id = 0 
+        Housing_unit.last_housing_unit_id = 0
         Cell.last_cell_id = 0
         self.housing_units = []
         self.building_state = self.make_init_building_state()
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
         self.building_reward_by_floors = {}
-
