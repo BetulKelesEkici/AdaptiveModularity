@@ -75,9 +75,11 @@ ModelCatalog.register_custom_model("feast_policy_1", FeaStPolicyModel)
 # register custom distribution
 ModelCatalog.register_custom_action_dist("beta_dist", BetaDist)
 
+C = "20"
+
 # Path to the checkpoint (replace with your checkpoint path)
-checkpoint_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025/"
-policy_path = "./checkpoints/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_000025/policies/default_policy"
+checkpoint_path = "/Users/mansurmuazekici/ray_results/ppo_beta_mlp_01/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_0000" + str(C) + "/"
+policy_path = "/Users/mansurmuazekici/ray_results/ppo_beta_mlp_01/PPO_CellularMassingEnv_cbde0_00000_0_2024-11-23_12-24-53/checkpoint_0000" + str(C) + "/policies/default_policy"
 # Restore the trained model
 # algo = Algorithm.from_checkpoint(checkpoint_path)
 policy = Policy.from_checkpoint(policy_path)
@@ -85,7 +87,7 @@ policy = Policy.from_checkpoint(policy_path)
 # Inference
 env = CellularMassingEnv(env_config)
 
-render_mode = "human"  # "human" or "rgb_array"
+render_mode = "rgb_array"  # "human" or "rgb_array"
 
 num_episodes = 1
 for _ in range(num_episodes):
@@ -99,7 +101,10 @@ for _ in range(num_episodes):
     # print(obs['nodes'].shape)
     # start_time = time.time()
 
+    x = 0
+
     while not (done or truncated):
+        x += 1
         action, _, model_out = policy.compute_single_action(
             obs=obs,
             explore=True,
@@ -112,12 +117,12 @@ for _ in range(num_episodes):
         beta_actions = []
         for a in action:
             # Clip action to [0,1] range since beta distribution is defined on this interval
-            a = np.clip(a, 0, 1)
+            a = np.clip(a, -1, 1)
             # Use scipy.stats beta distribution with parameters derived from the action
             # Using alpha=a*10+1 and beta=(1-a)*10+1 to get a peaked distribution around the action value
-            beta_dist = beta.rvs(a*10+1, (1-a)*10+1, size=1)[0]
-            beta_actions.append(beta_dist)
-        
+            # beta_dist = beta.rvs(a*10+1, (1-a)*10+1, size=1)[0]
+            beta_actions.append(a)
+
         # print(len(beta_actions))
         print(beta_actions)  # debug
 
@@ -125,8 +130,10 @@ for _ in range(num_episodes):
 
         # log renders
         frame = env.render(mode=render_mode)
-        if render_mode == "rgb_array":
-            cv2.imwrite(f"{log_dir}{env.eps}-{env.stp}.png", frame)
+
+        if render_mode == "rgb_array" and x % 100 == 0:
+            cv2.imwrite(f"{log_dir}finalForPaper_C{str(C)}-{env.stp}.png", frame)
+            # print(f"Saved render {log_dir}-4ea92-{env.stp}.png")
 
         # episode_reward += reward
 

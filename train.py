@@ -263,7 +263,7 @@ def train_agent(args):
             ),
         )
         ppo_model_config = dict(
-            fcnet_hiddens=(256, 256),
+            fcnet_hiddens=(128, 256),
             fcnet_activation='relu',
             # free_log_std=True,
             # custom_action_dist="beta_dist",
@@ -306,9 +306,9 @@ def train_agent(args):
             .training(
                 _enable_learner_api=False,
                 model=ppo_model_config,
-                gamma=0.9842687739789878,
+                gamma=0.832943830337336,
                 train_batch_size=4000,
-                lr=0.0008691445748135844,
+                lr=0.0027686934603766786,
                 # lr_schedule=[
                 #     [0, 3e-4],
                 #     [1e6, 3e-5],
@@ -317,19 +317,19 @@ def train_agent(args):
                 # ],
                 use_critic=True,
                 use_gae=True,
-                lambda_=0.9810424980745822,
+                lambda_=0.9160144978158816,
                 use_kl_loss=True,
                 kl_coeff=0.3,
-                kl_target=0.02688527962079113,
-                sgd_minibatch_size=128,
-                num_sgd_iter=19,
+                kl_target=0.013093212443377083,
+                sgd_minibatch_size=8,
+                num_sgd_iter=24,
                 shuffle_sequences=True,
-                vf_loss_coeff=0.5691987096171126,
-                entropy_coeff=0.0019545164435679366,
+                vf_loss_coeff=0.939042585716337,
+                entropy_coeff=0.0003455576276176564,
                 clip_param=0.2,
                 vf_clip_param=10.0,
-                grad_clip=None,  # None, 0.1, 0.2, 0.3, 0.4,
-                grad_clip_by='value',  # 'global_norm', # 'norm',  # 'value', 'norm', 'global_norm'
+                grad_clip=0.1,  # None, 0.1, 0.2, 0.3, 0.4,
+                grad_clip_by='norm',  # 'global_norm', # 'norm',  # 'value', 'norm', 'global_norm'
             )
         )
 
