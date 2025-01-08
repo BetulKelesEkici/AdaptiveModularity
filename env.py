@@ -304,13 +304,14 @@ class CellularMassingEnv(gym.Env):
         colors = np.empty(voxels.shape + (4,))  # RGBA colors
 
         # Define a list of colors for different units
+
         unit_colors = [
-            (0.8, 0.2, 0.2),  # red
-            (0.2, 0.8, 0.2),  # green
-            (0.2, 0.2, 0.8),  # blue
-            (0.8, 0.8, 0.2),  # yellow
-            (0.8, 0.2, 0.8),  # magenta
-            (0.2, 0.8, 0.8),  # cyan
+            ((0 )/255, (0 )/255, (205 )/255),  # red
+            ((65 )/255, (105 )/255, (225 )/255),  # green
+            ((123 )/255, (104 )/255, (238 )/255),  # blue
+            ((0 )/255, (191 )/255, (255 )/255),  # yellow
+            ((75 )/255, (0 )/255, (130 )/255),  # magenta
+            ((138 )/255, (43 )/255, (226 )/255),  # cyan
         ]
 
         # Fill the voxel and color arrays based on building state
@@ -331,9 +332,11 @@ class CellularMassingEnv(gym.Env):
                             else:
                                 colors[row_idx, col_idx, floor_idx] = (0.8, 0.8, 0.8, 1.0)  # Gray
                         elif cell.type == CORE_TYPE:
-                            colors[row_idx, col_idx, floor_idx] = (0.94, 0.64, 0.11, 1.0)  # Orange
+                            colors[row_idx, col_idx, floor_idx] = (0.5, 0.5, 0.5, 1)  # Orange
                         elif cell.type == CORRIDOR_TYPE:
                             colors[row_idx, col_idx, floor_idx] = (0.7, 0.78, 0.76, 1.0)  # Light gray
+
+
 
         # Plot voxels
         ax.voxels(voxels, facecolors=colors, edgecolor='k', alpha=0.9)
@@ -367,6 +370,7 @@ class CellularMassingEnv(gym.Env):
 
     def close(self):
         self.isopen = False
+
 
 
 # env_config = {
