@@ -1,0 +1,28 @@
+Initialize building (3D cellular automaton) state 
+Get initial action: cell type, position (column, row, floor), orientation
+
+function step(building, action) 
+    # Perform an action in the environment
+    Assign input cell type to the cell at position (column, row, floor)
+    Set the orientation of that same cell to the input orientation
+    Recluster cells to identify new housing units
+
+    Get state from updated building data representation 
+
+    # Evaluate the new state of the building
+    calculate evaluation metrics based on new building state
+    Combine evalutation metrics into a scalar reward value
+
+    # Terminal state evaluation
+    Check for terminal state conditions
+    Set done to false
+    Set truncated to false
+    If terminal state (
+        Set done to true
+    )
+    If maximum allowable number of steps is reached (
+        Set truncated to true
+    )
+
+    return state, reward, done, truncated, info
+
