@@ -106,6 +106,7 @@ class BuildingMassingEnv(gym.Env):
         cell_type = self._decode_cell_type(action[3])
 
         # Perform action in building
+        print(f"Performing action: {floor_idx}, {row_idx}, {col_idx}, {cell_type}")
         action_result = self.building.perform_action(floor_idx, row_idx, col_idx, cell_type)
 
         # Get new state
