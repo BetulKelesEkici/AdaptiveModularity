@@ -79,7 +79,7 @@ class BuildingMassingEnv(gym.Env):
         """Reset the environment to initial state."""
         super().reset(seed=seed)
 
-        print("==== Reset! =====")
+        # print("==== Reset! =====")
 
         # Reset episode counters
         self.current_episode += 1
