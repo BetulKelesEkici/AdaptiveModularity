@@ -59,6 +59,6 @@ if __name__ == "__main__":
     evaluate_model(
         model_path="models/best_model/best_model.zip",
         env_config=env_config,
-        num_episodes=3,
-        render_delay=0.1
+        num_episodes=5,
+        render_delay=0.05
     )
