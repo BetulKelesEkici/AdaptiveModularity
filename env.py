@@ -79,6 +79,8 @@ class BuildingMassingEnv(gym.Env):
         """Reset the environment to initial state."""
         super().reset(seed=seed)
 
+        print("==== Reset! =====")
+
         # Reset episode counters
         self.current_episode += 1
         self.current_step = 0
@@ -106,7 +108,7 @@ class BuildingMassingEnv(gym.Env):
         cell_type = self._decode_cell_type(action[3])
 
         # Perform action in building
-        print(f"Performing action: {floor_idx}, {row_idx}, {col_idx}, {cell_type}")
+        # print(f"Performing action: {floor_idx}, {row_idx}, {col_idx}, {cell_type}")
         action_result = self.building.perform_action(floor_idx, row_idx, col_idx, cell_type)
 
         # Get new state
@@ -114,7 +116,17 @@ class BuildingMassingEnv(gym.Env):
 
         # Calculate reward
         self.current_performance, done = self.building.evaluate_building(floor_idx, action_result)
-        reward = self._calculate_reward()
+        reward = self.current_performance - self.previous_performance
+
+        if action_result == "invalid_action":
+            reward = -10
+            # print("==== Invalid action! ")
+        # elif cell_type == BUILTUP_TYPE:
+        #     reward = 10
+        # elif cell_type == CORRIDOR_TYPE:
+        #     reward = 5
+        # else:
+        #     reward = 0
 
         # Update tracking variables
         self.previous_performance = self.current_performance

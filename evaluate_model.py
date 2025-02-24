@@ -30,7 +30,7 @@ def evaluate_model(model_path, env_config, num_episodes=5, render_delay=0.1):
 
         while not (done or truncated):
             # Get action from model
-            action, _ = model.predict(obs, deterministic=True)
+            action, _ = model.predict(obs, deterministic=False)
 
             # Execute action
             obs, reward, done, truncated, info = env.step(action)
@@ -52,7 +52,7 @@ if __name__ == "__main__":
         "number_of_floors": 5,
         "number_of_rows": 8,
         "number_of_columns": 8,
-        "max_steps": 200
+        "max_steps": 500
     }
 
     # Evaluate the best model
@@ -60,5 +60,5 @@ if __name__ == "__main__":
         model_path="models/best_model/best_model.zip",
         env_config=env_config,
         num_episodes=3,
-        render_delay=0.2
+        render_delay=0.1
     )
