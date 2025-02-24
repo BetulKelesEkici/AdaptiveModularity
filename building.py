@@ -322,7 +322,7 @@ class Building:
             else:
             # # Final Cuboid Rate Hesaplama
                 # cuboid_rate = compactness * 0.7
-                cuboid_rate = compactness 
+                cuboid_rate = compactness
 
             # Cuboid rate'i sınırlamalar dahilinde tut
             cuboid_rate = max(0, min(cuboid_rate, 1))
@@ -335,6 +335,10 @@ class Building:
         # if action_result == "reset":
         #     # print("==== Reset!")
         #     return 1, False
+
+        # if action_result == "invalid_action":
+        #     print("==== Invalid action! -> ")
+        #     return -10, False
 
         floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
 
@@ -350,13 +354,6 @@ class Building:
         )
 
         # print("==== Total score: ", score)
-
-
-
-        # if action_result == "invalid_action":
-        #     print("==== Invalid action! -> ", score - 10)
-        #     return -10, terminated
-
 
         # return score + 10, terminated
         return score, terminated
@@ -440,7 +437,7 @@ class Building:
 
         if cuboid_rate >0.5 and num_cells > 1:
             reward_by_unit += num_cells* 80
-       
+
 
 
 

@@ -52,7 +52,7 @@ def main():
         best_model_save_path=f"{models_dir}/best_model",
         log_path=logs_dir,
         eval_freq=1000,  # Evaluate every 1000 steps
-        deterministic=True,
+        deterministic=False,
         render=False
     )
 
