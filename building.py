@@ -251,12 +251,12 @@ class Building:
                     for neighbor_housing_unit in neighbor_housing_units:
                         temp_housing_unit_cells = neighbor_housing_unit.cells.copy() #TODO: potentional issue of copy
                         temp_housing_unit_cells.append(cell_to_append)
-                        candidate_housing_unit_cuboid_rate = (
-                            self.calculate_housing_unit_cuboid_rate(
-                                temp_housing_unit_cells
-                            )
-                        )
-                        # candidate_housing_unit_cuboid_rate, _. _ = self.calculate_housing_unit_cuboid_rate(temp_housing_unit_cells)
+                        # candidate_housing_unit_cuboid_rate = (
+                        #     self.calculate_housing_unit_cuboid_rate(
+                        #         temp_housing_unit_cells
+                        #     )
+                        # )
+                        candidate_housing_unit_cuboid_rate, _, _ = self.calculate_housing_unit_cuboid_rate(temp_housing_unit_cells)
 
                         neighbor_housing_units_cuboid_rates.append(
                             {
@@ -372,6 +372,7 @@ class Building:
         for housing_unit in current_floor_housing_units:
             floor_reward += self.get_reward_for_unit(housing_unit)
 
+            # Performans artisi icin burayi cikarmayi dusunebiliriz.
             if len(housing_unit.cells) == 1:
                 horizontal_neighbors = self.get_horizontal_neighbors(
                     housing_unit.cells[0], self.building_state
@@ -384,20 +385,20 @@ class Building:
                 if len(horizontal_empty_neighbors) == 0:
                     terminated = True
 
-        current_floor_map = self.building_state[current_cell_floor_idx]
-        flattened_floor_map = sum(current_floor_map, [])
+        # current_floor_map = self.building_state[current_cell_floor_idx]
+        # flattened_floor_map = sum(current_floor_map, [])
 
-        builtup_cells = []
-        empty_cells = []
-        corridor_cells = []
+        # builtup_cells = []
+        # empty_cells = []
+        # corridor_cells = []
 
-        for cell in flattened_floor_map:
-            if cell.type == BUILTUP_TYPE:
-                builtup_cells.append(cell)
-            elif cell.type == EMPTY_TYPE:
-                empty_cells.append(cell)
-            elif cell.type == CORRIDOR_TYPE:
-                corridor_cells.append(cell)
+        # for cell in flattened_floor_map:
+        #     if cell.type == BUILTUP_TYPE:
+        #         builtup_cells.append(cell)
+        #     elif cell.type == EMPTY_TYPE:
+        #         empty_cells.append(cell)
+        #     elif cell.type == CORRIDOR_TYPE:
+        #         corridor_cells.append(cell)
 
         # builtup_cells_ratio = len(builtup_cells) / len(flattened_floor_map)
 
@@ -413,7 +414,7 @@ class Building:
         # else:
         #     floor_reward += (corridor_cells_ratio - 0.1) * -400
 
-        floor_reward += len(corridor_cells)*40
+        # floor_reward += len(corridor_cells)*40
 
         return floor_reward, terminated
 
@@ -422,29 +423,30 @@ class Building:
         # Determine the reward based on the size or other characteristics of the unit
         reward_by_unit = 0
         num_cells = len(housing_unit.cells)
-        if num_cells == 1:
+        if num_cells > 1:
             # reward_by_unit += 8
-            reward_by_unit += 50
-        else:
-            reward_by_unit += num_cells * 80
+            # reward_by_unit += 10
+        # else:
+            reward_by_unit += num_cells * 1
 
-        cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
-            housing_unit.cells
-        )
+            cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
+                housing_unit.cells
+            )
         # if cuboid_rate >0.5 and num_cells > 1:
         #     reward_by_unit += cuboid_rate * 10
         # elif cuboid_rate <= 0.5 and num_cells > 1: reward_by_unit = reward_by_unit - (abs(1 - cuboid_rate) * 10)
 
-        if cuboid_rate >0.5 and num_cells > 1:
-            reward_by_unit += num_cells* 80
+        # if cuboid_rate >0.5 and num_cells > 1:
+        #     reward_by_unit += num_cells* 80
 
 
 
 
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
-        if num_cells > 1 and area == num_cells and linearity <= 2:
-            reward_by_unit += num_cells * 40
+            if area == num_cells and linearity <= 2:
+                reward_by_unit += num_cells * 1
+
 
 
         return reward_by_unit
