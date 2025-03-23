@@ -49,15 +49,16 @@ def evaluate_model(model_path, env_config, num_episodes=5, render_delay=0.1):
 if __name__ == "__main__":
     # Environment configuration (same as training)
     env_config = {
-        "number_of_floors": 5,
-        "number_of_rows": 8,
-        "number_of_columns": 8,
-        "max_steps": 500
+        "number_of_floors": 1,
+        "number_of_rows": 20,
+        "number_of_columns": 20,
+        "max_steps": 1000
     }
 
     # Evaluate the best model
     evaluate_model(
-        model_path="models/best_model/best_model.zip",
+        # model_path="models/best_model/best_model.zip",
+        model_path="models/final_model.zip",
         env_config=env_config,
         num_episodes=5,
         render_delay=0.05
