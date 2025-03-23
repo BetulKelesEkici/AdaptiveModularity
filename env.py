@@ -114,12 +114,23 @@ class BuildingMassingEnv(gym.Env):
         # Get new state
         observation = self._get_observation()
 
-        # Calculate reward
-        self.current_performance, done = self.building.evaluate_building(floor_idx, action_result)
-        reward = self.current_performance - self.previous_performance
+        reward = 0
+        done = False
 
         if action_result == "invalid_action":
-            reward = -10
+            reward -= 0.3
+        else:
+            reward += 0.3
+            # Calculate reward
+            self.current_performance, done = self.building.evaluate_building(floor_idx, action_result)
+            if done:
+                reward = -1000
+            else:
+                reward += self.current_performance - self.previous_performance
+
+            self.previous_performance = self.current_performance
+
+
             # print("==== Invalid action! ")
         # elif cell_type == BUILTUP_TYPE:
         #     reward = 10
@@ -129,7 +140,6 @@ class BuildingMassingEnv(gym.Env):
         #     reward = 0
 
         # Update tracking variables
-        self.previous_performance = self.current_performance
         self.current_reward = reward
         self.cumulative_reward += reward
 
