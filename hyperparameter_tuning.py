@@ -29,10 +29,10 @@ def objective(trial):
 
     # Environment configuration
     env_config = {
-        "number_of_floors": 5,
-        "number_of_rows": 8,
-        "number_of_columns": 8,
-        "max_steps": 500
+        "number_of_floors": 1,
+        "number_of_rows": 20,
+        "number_of_columns": 20,
+        "max_steps": 400
     }
 
     # Create environments

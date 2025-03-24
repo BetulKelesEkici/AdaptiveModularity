@@ -52,7 +52,7 @@ if __name__ == "__main__":
         "number_of_floors": 1,
         "number_of_rows": 20,
         "number_of_columns": 20,
-        "max_steps": 1000
+        "max_steps": 400
     }
 
     # Evaluate the best model
