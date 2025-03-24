@@ -37,7 +37,7 @@ def main():
         "number_of_floors": 1,
         "number_of_rows": 20,
         "number_of_columns": 20,
-        "max_steps": 1000
+        "max_steps": 400
     }
 
     # Create training environment
@@ -68,6 +68,7 @@ def main():
         gamma=0.99,    # Discount factor
         gae_lambda=0.95,  # Factor for trade-off of bias vs variance for GAE
         clip_range=0.2,  # Clipping parameter for PPO
+        # ent_coef=0.01,
         tensorboard_log=logs_dir  # Log directory for tensorboard
     )
 

@@ -117,14 +117,20 @@ class BuildingMassingEnv(gym.Env):
         reward = 0
         done = False
 
-        if action_result == "invalid_action":
-            reward -= 0.3
+        if action_result == "no_available_cell_left":
+            reward = -100
+            done = True
+        elif action_result == "invalid_action":
+            reward -= 0.025
         else:
-            reward += 0.3
+            if cell_type == BUILTUP_TYPE:
+                reward += 1
+            elif cell_type == CORRIDOR_TYPE:
+                reward += 10
             # Calculate reward
             self.current_performance, done = self.building.evaluate_building(floor_idx, action_result)
             if done:
-                reward = -1000
+                reward = -100
             else:
                 reward += self.current_performance - self.previous_performance
 

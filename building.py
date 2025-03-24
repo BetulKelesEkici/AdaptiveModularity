@@ -73,6 +73,10 @@ class Building:
 
     def perform_action(self, floor_idx, row_idx, column_idx, new_type):
         current_cell = self.building_state[floor_idx][row_idx][column_idx]
+
+        if len(self.available_cells_for_builtups) == 0 and len(self.available_cells_for_corridors) == 0:
+            return "no_available_cell_left"
+
         if current_cell.type == EMPTY_TYPE:
             if new_type == BUILTUP_TYPE and current_cell.is_available_for_builtups:
                 current_cell.update_cell_type(new_type)
@@ -427,7 +431,7 @@ class Building:
             # reward_by_unit += 8
             # reward_by_unit += 10
         # else:
-            reward_by_unit += num_cells * 1
+            reward_by_unit += num_cells * 2
 
             cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
                 housing_unit.cells
@@ -445,7 +449,7 @@ class Building:
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
             if area == num_cells and linearity <= 2:
-                reward_by_unit += num_cells * 1
+                reward_by_unit += num_cells * 2
 
 
 
