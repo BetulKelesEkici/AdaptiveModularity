@@ -14,7 +14,7 @@ import json
 experiments_dir = "experiments"
 os.makedirs(experiments_dir, exist_ok=True)
 
-def generate_experiment_name(env_config, model_params, reward_config=None):
+def generate_experiment_name(env_config, model_params, timesteps, reward_config=None):
     """
     Generate a descriptive name for the experiment based on key parameters.
     
@@ -27,16 +27,20 @@ def generate_experiment_name(env_config, model_params, reward_config=None):
         str: Generated experiment name
     """
     # Extract key parameters
-    env_params = f"grid{env_config['number_of_rows']}x{env_config['number_of_columns']}_floors{env_config['number_of_floors']}"
-    model_params_str = f"lr{model_params['learning_rate']:.2e}_steps{model_params['n_steps']}_batch{model_params['batch_size']}"
-    
+    env_params = f"{env_config['number_of_rows']}x{env_config['number_of_columns']}x{env_config['number_of_floors']}_{env_config['max_steps']}"
+
+    # model_params_str =  "__".join([f"{k[:3]}-{v:.3f}" for k, v in model_params.items()])        
+    model_params_str = f"P-{sum(model_params.values()):.20f}"
+
+    timesteps_str = f"S-{timesteps}"
+
     # Add reward configuration if provided
     reward_str = ""
     if reward_config:
         reward_str = "_" + "_".join([f"{k}{v}" for k, v in reward_config.items()])
     
     # Combine all parts
-    experiment_name = f"exp_{env_params}_{model_params_str}{reward_str}"
+    experiment_name = f"exp_{env_params}_|_{model_params_str}_|_{timesteps_str}_|_{reward_str}"
     return experiment_name
 
 def get_next_model_number(experiment_dir):
@@ -86,12 +90,14 @@ def main():
         "batch_size": 46,
         "n_epochs": 9,
         "gamma": 0.9006421625345729,
-        "gae_lambda": 0.9666225693997071,
+        "gae_lambda": 0.966225693997071,
         "clip_range": 0.347,
     }
 
+    TIMESTEPS = 25000
+
     # Generate experiment name and create directory
-    experiment_name = generate_experiment_name(env_config, model_params)
+    experiment_name = generate_experiment_name(env_config, model_params, TIMESTEPS)
     experiment_dir = os.path.join(experiments_dir, experiment_name)
     
     # Create experiment directory structure
@@ -127,7 +133,6 @@ def main():
     )
 
     # Train the agent
-    TIMESTEPS = 25000
     model.learn(
         total_timesteps=TIMESTEPS,
         callback=eval_callback,
