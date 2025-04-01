@@ -7,18 +7,44 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 import os
 from env import BuildingMassingEnv
+from datetime import datetime
 
-# Create directories for saving models and logs
-models_dir = "models"
-logs_dir = "logs"
-os.makedirs(models_dir, exist_ok=True)
-os.makedirs(logs_dir, exist_ok=True)
+# Create main experiments directory
+experiments_dir = "experiments"
+os.makedirs(experiments_dir, exist_ok=True)
 
-def create_env(env_config):
+def generate_experiment_name(env_config, model_params, reward_config=None):
+    """
+    Generate a descriptive name for the experiment based on key parameters.
+    
+    Args:
+        env_config (dict): Environment configuration
+        model_params (dict): Model hyperparameters
+        reward_config (dict, optional): Reward function configuration
+    
+    Returns:
+        str: Generated experiment name
+    """
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    
+    # Extract key parameters
+    env_params = f"grid{env_config['number_of_rows']}x{env_config['number_of_columns']}_floors{env_config['number_of_floors']}"
+    model_params_str = f"lr{model_params['learning_rate']:.2e}_steps{model_params['n_steps']}_batch{model_params['batch_size']}"
+    
+    # Add reward configuration if provided
+    reward_str = ""
+    if reward_config:
+        reward_str = "_" + "_".join([f"{k}{v}" for k, v in reward_config.items()])
+    
+    # Combine all parts
+    experiment_name = f"exp_{timestamp}_{env_params}_{model_params_str}{reward_str}"
+    return experiment_name
+
+def create_env(env_config, experiment_dir):
     """Create and wrap the environment with proper preprocessing."""
     env = BuildingMassingEnv(env_config)
     # Wrap environment with Monitor for logging
-    env = Monitor(env, logs_dir)
+    env = Monitor(env, os.path.join(experiment_dir, "logs"))
     # Vectorize environment (required by stable-baselines3)
     env = DummyVecEnv([lambda: env])
     # Normalize observations and rewards
@@ -40,40 +66,52 @@ def main():
         "max_steps": 400
     }
 
+    # Model hyperparameters
+    model_params = {
+        "learning_rate": 0.00029380954290444977,
+        "n_steps": 2836,
+        "batch_size": 46,
+        "n_epochs": 9,
+        "gamma": 0.9006421625345729,
+        "gae_lambda": 0.9666225693997071,
+        "clip_range": 0.347,
+    }
+
+    # Generate experiment name and create directory
+    experiment_name = generate_experiment_name(env_config, model_params)
+    experiment_dir = os.path.join(experiments_dir, experiment_name)
+    
+    # Create experiment directory structure
+    os.makedirs(os.path.join(experiment_dir, "models"), exist_ok=True)
+    os.makedirs(os.path.join(experiment_dir, "logs"), exist_ok=True)
+
     # Create training environment
-    env = create_env(env_config)
+    env = create_env(env_config, experiment_dir)
 
     # Create evaluation environment
-    eval_env = create_env(env_config)
+    eval_env = create_env(env_config, experiment_dir)
 
     # Create the callback for evaluation during training
     eval_callback = EvalCallback(
         eval_env,
-        best_model_save_path=f"{models_dir}/best_model",
-        log_path=logs_dir,
-        eval_freq=1000,  # Evaluate every 1000 steps
+        best_model_save_path=os.path.join(experiment_dir, "models", "best_model"),
+        log_path=os.path.join(experiment_dir, "logs"),
+        eval_freq=1000,
         deterministic=False,
         render=False
     )
 
     # Initialize the PPO agent
     model = PPO(
-        "MlpPolicy",  # Use MLP (Multi-Layer Perceptron) neural network policy
+        "MlpPolicy",
         env,
         verbose=1,
-        learning_rate=0.00029380954290444977,
-        n_steps=2836,  # Number of steps to run for each environment per update
-        batch_size=46,  # Minibatch size
-        n_epochs=9,   # Number of epochs when optimizing the surrogate loss
-        gamma=0.9006421625345729,    # Discount factor
-        gae_lambda=0.9666225693997071,  # Factor for trade-off of bias vs variance for GAE
-        clip_range=0.347,  # Clipping parameter for PPO
-        # ent_coef=0.01,
-        tensorboard_log=logs_dir  # Log directory for tensorboard
+        **model_params,
+        tensorboard_log=os.path.join(experiment_dir, "logs")
     )
 
     # Train the agent
-    TIMESTEPS = 250000
+    TIMESTEPS = 25000
     model.learn(
         total_timesteps=TIMESTEPS,
         callback=eval_callback,
@@ -81,7 +119,17 @@ def main():
     )
 
     # Save the final model
-    model.save(f"{models_dir}/final_model")
+    model.save(os.path.join(experiment_dir, "models", "final_model"))
+
+    # Save experiment configuration
+    config = {
+        "env_config": env_config,
+        "model_params": model_params,
+        "timesteps": TIMESTEPS
+    }
+    with open(os.path.join(experiment_dir, "config.json"), "w") as f:
+        import json
+        json.dump(config, f, indent=4)
 
 if __name__ == "__main__":
     main()
