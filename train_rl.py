@@ -23,7 +23,7 @@ def create_env(env_config):
     env = DummyVecEnv([lambda: env])
     # Normalize observations and rewards
     env = VecNormalize(
-        env,
+        env, 
         norm_obs=True,  # Normalize observations
         norm_reward=True,  # Normalize rewards
         clip_obs=10.,
@@ -61,19 +61,19 @@ def main():
         "MlpPolicy",  # Use MLP (Multi-Layer Perceptron) neural network policy
         env,
         verbose=1,
-        learning_rate=3e-4,
-        n_steps=2048,  # Number of steps to run for each environment per update
-        batch_size=64,  # Minibatch size
-        n_epochs=10,   # Number of epochs when optimizing the surrogate loss
-        gamma=0.99,    # Discount factor
-        gae_lambda=0.95,  # Factor for trade-off of bias vs variance for GAE
-        clip_range=0.2,  # Clipping parameter for PPO
+        learning_rate=0.00029380954290444977,
+        n_steps=2836,  # Number of steps to run for each environment per update
+        batch_size=46,  # Minibatch size
+        n_epochs=9,   # Number of epochs when optimizing the surrogate loss
+        gamma=0.9006421625345729,    # Discount factor
+        gae_lambda=0.9666225693997071,  # Factor for trade-off of bias vs variance for GAE
+        clip_range=0.347,  # Clipping parameter for PPO
         # ent_coef=0.01,
         tensorboard_log=logs_dir  # Log directory for tensorboard
     )
 
     # Train the agent
-    TIMESTEPS = 1000000
+    TIMESTEPS = 250000
     model.learn(
         total_timesteps=TIMESTEPS,
         callback=eval_callback,

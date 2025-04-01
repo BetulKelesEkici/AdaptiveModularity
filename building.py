@@ -74,7 +74,7 @@ class Building:
     def perform_action(self, floor_idx, row_idx, column_idx, new_type):
         current_cell = self.building_state[floor_idx][row_idx][column_idx]
 
-        if len(self.available_cells_for_builtups) == 0 and len(self.available_cells_for_corridors) == 0:
+        if self.has_available_cells(self.available_cells_for_builtups) == False and self.has_available_cells(self.available_cells_for_corridors) == False:
             return "no_available_cell_left"
 
         if current_cell.type == EMPTY_TYPE:
@@ -431,7 +431,7 @@ class Building:
             # reward_by_unit += 8
             # reward_by_unit += 10
         # else:
-            reward_by_unit += num_cells * 2
+            reward_by_unit += num_cells * 1
 
             cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
                 housing_unit.cells
@@ -449,7 +449,14 @@ class Building:
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
             if area == num_cells and linearity <= 2:
-                reward_by_unit += num_cells * 2
+        #        reward_by_unit += num_cells * 1
+                if num_cells ==2:
+                    reward_by_unit += num_cells * 0.2
+                elif num_cells >2 and num_cells <=4:
+                    reward_by_unit += num_cells * 0.5
+                elif num_cells >4:
+                    reward_by_unit += num_cells * 1
+
 
 
 
@@ -512,6 +519,10 @@ class Building:
     #         grid.append(parsed_row)
     #     self.building_state[floor_idx] = grid
 
+    def has_available_cells(self, available_cells):
+    # Check if any list in the dictionary contains items
+        return any(len(items) > 0 for items in available_cells.values())
+
     def get_horizontal_neighbors(self, cell, building_state):
         horizontal_neighbors = []
         floor_idx, row_idx, column_idx = cell.floor_idx, cell.row_idx, cell.column_idx
@@ -550,7 +561,7 @@ class Building:
         Housing_unit.last_housing_unit_id = 0
         Cell.last_cell_id = 0
         self.housing_units = []
-        self.building_state = self.make_init_building_state()
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
+        self.building_state = self.make_init_building_state()
         self.building_reward_by_floors = {}

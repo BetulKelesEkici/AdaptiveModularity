@@ -35,7 +35,7 @@ for episode in range(num_episodes):
 
         # Render the current state
         env.render(mode="human")
-        time.sleep(0.05)  # Add a small delay to make visualization easier to follow
+        time.sleep(0.2)  # Add a small delay to make visualization easier to follow
 
         print(f"Step reward: {reward:.2f} | Episode reward: {episode_reward:.2f}")
 
