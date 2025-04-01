@@ -13,12 +13,22 @@ def load_experiment_config(experiment_dir):
     with open(config_path, "r") as f:
         return json.load(f)
 
-def evaluate_model(experiment_dir, num_episodes=5, render_delay=0.1):
+def list_available_models(experiment_dir):
+    """List all available models in the experiment directory."""
+    logs_dir = os.path.join(experiment_dir, "logs")
+    if not os.path.exists(logs_dir):
+        return []
+    
+    models = [f for f in os.listdir(logs_dir) if f.startswith("PPO_")]
+    return sorted(models, key=lambda x: int(x.split("_")[1].split(".")[0]))
+
+def evaluate_model(experiment_dir, model_name, num_episodes=5, render_delay=0.1):
     """
     Evaluate a trained model and visualize its performance.
 
     Args:
         experiment_dir (str): Path to the experiment directory containing the model and config
+        model_name (str): Name of the model to evaluate (e.g., "PPO_1")
         num_episodes (int): Number of episodes to evaluate
         render_delay (float): Delay between steps for visualization
     """
@@ -30,10 +40,11 @@ def evaluate_model(experiment_dir, num_episodes=5, render_delay=0.1):
     env = BuildingMassingEnv(env_config)
 
     # Load the trained model
-    model_path = os.path.join(experiment_dir, "models", "final_model.zip")
+    model_path = os.path.join(experiment_dir, "logs", model_name, "best_model.zip")
     model = PPO.load(model_path)
 
     print(f"\nEvaluating experiment: {os.path.basename(experiment_dir)}")
+    print(f"Model: {model_name}")
     print("Environment configuration:", env_config)
     print("Model parameters:", config["model_params"])
 
@@ -90,6 +101,30 @@ if __name__ == "__main__":
     
     experiment_dir = os.path.join(experiments_dir, experiments[choice-1])
     
+    # List available models in the experiment
+    available_models = list_available_models(experiment_dir)
+    if not available_models:
+        print("No models found in this experiment.")
+        exit(1)
+    
+    print("\nAvailable models:")
+    for i, model in enumerate(available_models):
+        print(f"{i+1}. {model}")
+    
+    # Let user choose which model to evaluate
+    while True:
+        try:
+            model_choice = int(input("\nEnter the number of the model to evaluate (or 0 to exit): "))
+            if model_choice == 0:
+                exit(0)
+            if 1 <= model_choice <= len(available_models):
+                break
+            print("Invalid choice. Please try again.")
+        except ValueError:
+            print("Please enter a valid number.")
+    
+    model_name = available_models[model_choice-1]
+    
     # Get evaluation parameters
     try:
         num_episodes = int(input("Enter number of episodes to evaluate (default: 5): ") or "5")
@@ -102,6 +137,7 @@ if __name__ == "__main__":
     # Run evaluation
     evaluate_model(
         experiment_dir=experiment_dir,
+        model_name=model_name,
         num_episodes=num_episodes,
         render_delay=render_delay
     )
