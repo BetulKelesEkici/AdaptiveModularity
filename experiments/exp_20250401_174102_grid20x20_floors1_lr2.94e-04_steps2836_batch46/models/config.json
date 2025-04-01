@@ -1,0 +1,18 @@
+{
+    "env_config": {
+        "number_of_floors": 1,
+        "number_of_rows": 20,
+        "number_of_columns": 20,
+        "max_steps": 400
+    },
+    "model_params": {
+        "learning_rate": 0.00029380954290444977,
+        "n_steps": 2836,
+        "batch_size": 46,
+        "n_epochs": 9,
+        "gamma": 0.9006421625345729,
+        "gae_lambda": 0.9666225693997071,
+        "clip_range": 0.347
+    },
+    "timesteps": 25000
+}

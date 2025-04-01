@@ -428,24 +428,11 @@ class Building:
         reward_by_unit = 0
         num_cells = len(housing_unit.cells)
         if num_cells > 1:
-            # reward_by_unit += 8
-            # reward_by_unit += 10
-        # else:
             reward_by_unit += num_cells * 1
 
             cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
                 housing_unit.cells
             )
-        # if cuboid_rate >0.5 and num_cells > 1:
-        #     reward_by_unit += cuboid_rate * 10
-        # elif cuboid_rate <= 0.5 and num_cells > 1: reward_by_unit = reward_by_unit - (abs(1 - cuboid_rate) * 10)
-
-        # if cuboid_rate >0.5 and num_cells > 1:
-        #     reward_by_unit += num_cells* 80
-
-
-
-
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
             if area == num_cells and linearity <= 2:
@@ -456,9 +443,6 @@ class Building:
                     reward_by_unit += num_cells * 0.5
                 elif num_cells >4:
                     reward_by_unit += num_cells * 1
-
-
-
 
         return reward_by_unit
 
