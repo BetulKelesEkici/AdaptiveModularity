@@ -1,5 +1,3 @@
-from cell import EMPTY_TYPE, CORE_TYPE, CORRIDOR_TYPE, BUILTUP_TYPE, CELL_TYPES
-
 
 class Housing_unit:
 

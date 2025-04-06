@@ -1,14 +1,9 @@
-import gymnasium as gym
-import numpy as np
 from stable_baselines3 import PPO
-from stable_baselines3.common.env_checker import check_env
-from stable_baselines3.common.callbacks import EvalCallback, StopTrainingOnRewardThreshold
+from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 import os
 from env import BuildingMassingEnv
-from datetime import datetime
-import json
 
 # Create main experiments directory
 experiments_dir = "experiments"
@@ -17,19 +12,19 @@ os.makedirs(experiments_dir, exist_ok=True)
 def generate_experiment_name(env_config, model_params, timesteps, reward_config=None):
     """
     Generate a descriptive name for the experiment based on key parameters.
-    
+
     Args:
         env_config (dict): Environment configuration
         model_params (dict): Model hyperparameters
         reward_config (dict, optional): Reward function configuration
-    
+
     Returns:
         str: Generated experiment name
     """
     # Extract key parameters
     env_params = f"{env_config['number_of_rows']}x{env_config['number_of_columns']}x{env_config['number_of_floors']}_{env_config['max_steps']}"
 
-    # model_params_str =  "__".join([f"{k[:3]}-{v:.3f}" for k, v in model_params.items()])        
+    # model_params_str =  "__".join([f"{k[:3]}-{v:.3f}" for k, v in model_params.items()])
     model_params_str = f"P-{sum(model_params.values()):.20f}"
 
     timesteps_str = f"S-{timesteps}"
@@ -38,7 +33,7 @@ def generate_experiment_name(env_config, model_params, timesteps, reward_config=
     reward_str = ""
     if reward_config:
         reward_str = "_" + "_".join([f"{k}{v}" for k, v in reward_config.items()])
-    
+
     # Combine all parts
     experiment_name = f"exp_{env_params}_|_{model_params_str}_|_{timesteps_str}_|_{reward_str}"
     return experiment_name
@@ -48,11 +43,11 @@ def get_next_model_number(experiment_dir):
     models_dir = os.path.join(experiment_dir, "logs")
     if not os.path.exists(models_dir):
         return 1
-    
+
     existing_models = [f for f in os.listdir(models_dir) if f.startswith("PPO_")]
     if not existing_models:
         return 1
-    
+
     # Extract numbers from existing model names and find the maximum
     model_numbers = [int(f.split("_")[1].split(".")[0]) for f in existing_models]
     return max(model_numbers) + 1
@@ -66,7 +61,7 @@ def create_env(env_config, experiment_dir):
     env = DummyVecEnv([lambda: env])
     # Normalize observations and rewards
     env = VecNormalize(
-        env, 
+        env,
         norm_obs=True,  # Normalize observations
         norm_reward=True,  # Normalize rewards
         clip_obs=10.,
@@ -99,7 +94,7 @@ def main():
     # Generate experiment name and create directory
     experiment_name = generate_experiment_name(env_config, model_params, TIMESTEPS)
     experiment_dir = os.path.join(experiments_dir, experiment_name)
-    
+
     # Create experiment directory structure
     os.makedirs(os.path.join(experiment_dir, "logs"), exist_ok=True)
 

@@ -3,7 +3,6 @@ import random
 from cell import Cell, EMPTY_TYPE, CORE_TYPE, CORRIDOR_TYPE, BUILTUP_TYPE
 from housing_unit import Housing_unit
 
-
 class Building:
     MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT = 6
 

@@ -1,11 +1,8 @@
-import numpy as np
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 import time
 from env import BuildingMassingEnv
 import os
 import json
-from datetime import datetime
 
 def load_experiment_config(experiment_dir):
     """Load experiment configuration from the saved config file."""
@@ -18,7 +15,7 @@ def list_available_models(experiment_dir):
     logs_dir = os.path.join(experiment_dir, "logs")
     if not os.path.exists(logs_dir):
         return []
-    
+
     models = [f for f in os.listdir(logs_dir) if f.startswith("PPO_")]
     return sorted(models, key=lambda x: int(x.split("_")[1].split(".")[0]))
 
@@ -78,15 +75,15 @@ if __name__ == "__main__":
     # List available experiments
     experiments_dir = "experiments"
     experiments = [d for d in os.listdir(experiments_dir) if d.startswith("exp_")]
-    
+
     if not experiments:
         print("No experiments found in the experiments directory.")
         exit(1)
-    
+
     print("Available experiments:")
     for i, exp in enumerate(experiments):
         print(f"{i+1}. {exp}")
-    
+
     # Let user choose which experiment to evaluate
     while True:
         try:
@@ -98,19 +95,19 @@ if __name__ == "__main__":
             print("Invalid choice. Please try again.")
         except ValueError:
             print("Please enter a valid number.")
-    
+
     experiment_dir = os.path.join(experiments_dir, experiments[choice-1])
-    
+
     # List available models in the experiment
     available_models = list_available_models(experiment_dir)
     if not available_models:
         print("No models found in this experiment.")
         exit(1)
-    
+
     print("\nAvailable models:")
     for i, model in enumerate(available_models):
         print(f"{i+1}. {model}")
-    
+
     # Let user choose which model to evaluate
     while True:
         try:
@@ -122,9 +119,9 @@ if __name__ == "__main__":
             print("Invalid choice. Please try again.")
         except ValueError:
             print("Please enter a valid number.")
-    
+
     model_name = available_models[model_choice-1]
-    
+
     # Get evaluation parameters
     try:
         num_episodes = int(input("Enter number of episodes to evaluate (default: 5): ") or "5")
@@ -133,7 +130,7 @@ if __name__ == "__main__":
         print("Using default values due to invalid input.")
         num_episodes = 5
         render_delay = 0.1
-    
+
     # Run evaluation
     evaluate_model(
         experiment_dir=experiment_dir,

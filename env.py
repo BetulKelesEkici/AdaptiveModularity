@@ -1,6 +1,5 @@
 import gymnasium as gym
 from gymnasium import spaces
-from gymnasium.spaces import Box
 from building import Building
 from cell import (
     EMPTY_TYPE,

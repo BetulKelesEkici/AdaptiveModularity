@@ -1,11 +1,9 @@
 import optuna
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import EvalCallback
-import numpy as np
 from train_rl import create_env
 import os
 from optuna.visualization import plot_param_importances, plot_optimization_history
-import matplotlib.pyplot as plt
 
 # Create directories for saving models and logs
 models_dir = "models"
