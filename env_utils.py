@@ -1,4 +1,4 @@
-import numpy as np 
+import numpy as np
 import random
 import string
 
@@ -21,7 +21,7 @@ def generate_unique_id(length=7, existing_ids=None):
         if new_id not in existing_ids:
             existing_ids.add(new_id)  # Store the generated ID to avoid future duplicates
             return new_id
-        
+
 def plt2arr(fig):
     fig.canvas.draw()
     # grab the pixel buffer and dump it into a numpy array
