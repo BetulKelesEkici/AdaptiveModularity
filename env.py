@@ -11,7 +11,7 @@ from cell import (
 )
 import numpy as np
 from typing import Optional, Dict, Any
-from env_utils import remap, plt2arr
+from utils import remap, plt2arr
 import matplotlib.pyplot as plt
 from matplotlib import use
 use("Agg")

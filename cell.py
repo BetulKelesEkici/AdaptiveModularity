@@ -35,28 +35,6 @@ class Cell:
         self.color = CELL_COLORS[type]
         self.is_available_for_builtups = False
         self.is_available_for_corridors = False
-        self.geometry = [
-            {
-                "x": column_idx * self.cell_length,
-                "y": row_idx * self.cell_width,
-                "z": floor_idx * self.cell_height,
-            },
-            {
-                "x": (column_idx + 1) * self.cell_length,
-                "y": row_idx * self.cell_width,
-                "z": floor_idx * self.cell_height,
-            },
-            {
-                "x": (column_idx + 1) * self.cell_length,
-                "y": (row_idx + 1) * self.cell_width,
-                "z": floor_idx * self.cell_height,
-            },
-            {
-                "x": column_idx * self.cell_length,
-                "y": (row_idx + 1) * self.cell_width,
-                "z": floor_idx * self.cell_height,
-            },
-        ]
 
         Cell.last_cell_id += 1
 
