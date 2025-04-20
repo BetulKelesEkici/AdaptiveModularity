@@ -8,3 +8,7 @@ def plt2arr(fig):
 
 def remap(num, inMin, inMax, outMin, outMax):
     return outMin + (float(num - inMin) / float(inMax - inMin) * (outMax- outMin))
+
+def has_non_empty_list(dict):
+    # Check if any list in the dictionary contains items
+    return any(len(items) > 0 for items in dict.values())
