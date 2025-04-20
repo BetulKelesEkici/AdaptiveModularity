@@ -1,6 +1,0 @@
-- Add rewards to env_configs, read all the rewards from env_configs
-- store this env_configs under the experiments' config.json with new key based on experiment history with
--- rewards
--- timestamp
--- PPO_X name
--- maybe the max/mean/avg reward idk 
