@@ -7,10 +7,10 @@ from utils import has_non_empty_list
 class Building:
     MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT = 6
 
-    def __init__(self, number_of_floors, number_of_columns, number_of_rows):
+    def __init__(self, number_of_floors, number_of_rows, number_of_columns):
         self.number_of_floors = number_of_floors
-        self.number_of_columns = number_of_columns
         self.number_of_rows = number_of_rows
+        self.number_of_columns = number_of_columns
         self.housing_units = []
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
