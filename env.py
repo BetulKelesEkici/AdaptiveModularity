@@ -114,11 +114,11 @@ class BuildingMassingEnv(gym.Env):
         observation = self._get_observation()
 
         reward = 0
-        done = False
+        terminated = False
 
         if action_result == "no_available_cell_left":
             reward = -100
-            done = True
+            terminated = True
         elif action_result == "invalid_action":
             reward -= 0.3
         else:
@@ -127,31 +127,31 @@ class BuildingMassingEnv(gym.Env):
             elif cell_type == CORRIDOR_TYPE:
                 reward += 2
             # Calculate reward
-            self.current_performance, done = self.building.evaluate_building(floor_idx, action_result)
-            if done:
+            self.current_performance, terminated_on_action = self.building.evaluate_building(floor_idx, action_result)
+            if terminated_on_action:
+                terminated = True
                 reward = -100
             else:
                 reward += self.current_performance - self.previous_performance
 
             self.previous_performance = self.current_performance
 
+        # Maybe add a reward for filling all the floors with built-up or corridor
 
-            # print("==== Invalid action! ")
-        # elif cell_type == BUILTUP_TYPE:
-        #     reward = 10
-        # elif cell_type == CORRIDOR_TYPE:
-        #     reward = 5
-        # else:
-        #     reward = 0
+        # Check if episode should terminate
+        truncated = self.current_step >= self.max_steps
+
+        # Optionally, add a penalty for truncation
+        # if truncated:
+        #     reward -= 10
 
         # Update tracking variables
         self.current_reward = reward
         self.cumulative_reward += reward
 
-        # Check if episode should terminate
-        truncated = self.current_step >= self.max_steps
+        info = {}
 
-        return observation, reward, done, truncated, {}
+        return observation, reward, terminated, truncated, info
 
     def _get_observation(self):
         """Convert building state to observation vector."""
@@ -183,10 +183,6 @@ class BuildingMassingEnv(gym.Env):
                     idx += 4
 
         return obs
-
-    def _calculate_reward(self):
-        """Calculate reward based on change in performance."""
-        return self.current_performance - self.previous_performance
 
     def _decode_floor_idx(self, action_value):
         """Decode floor index from normalized action value."""

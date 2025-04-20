@@ -30,8 +30,15 @@ def evaluate_model(experiment_dir, model_name, num_episodes=5, render_delay=0.1)
         render_delay (float): Delay between steps for visualization
     """
     # Load experiment configuration
-    config = load_experiment_config(experiment_dir)
-    env_config = config["env_config"]
+    # config = load_experiment_config(experiment_dir)
+    # env_config = config["env_config"]
+
+    env_config = {
+        "number_of_floors": 1,
+        "number_of_rows": 20,
+        "number_of_columns": 20,
+        "max_steps": 400
+    }
 
     # Create environment
     env = BuildingMassingEnv(env_config)
@@ -43,22 +50,22 @@ def evaluate_model(experiment_dir, model_name, num_episodes=5, render_delay=0.1)
     print(f"\nEvaluating experiment: {os.path.basename(experiment_dir)}")
     print(f"Model: {model_name}")
     print("Environment configuration:", env_config)
-    print("Model parameters:", config["model_params"])
+    # print("Model parameters:", config["model_params"])
 
     for episode in range(num_episodes):
         print(f"\nStarting Episode {episode + 1}/{num_episodes}")
 
         obs, _ = env.reset()
         episode_reward = 0
-        done = False
+        terminated = False
         truncated = False
 
-        while not (done or truncated):
+        while not (terminated or truncated):
             # Get action from model
             action, _ = model.predict(obs, deterministic=False)
 
             # Execute action
-            obs, reward, done, truncated, info = env.step(action)
+            obs, reward, terminated, truncated, info = env.step(action)
             episode_reward += reward
 
             # Render and wait
@@ -129,7 +136,7 @@ if __name__ == "__main__":
     except ValueError:
         print("Using default values due to invalid input.")
         num_episodes = 5
-        render_delay = 0.1
+        render_delay = 0.001
 
     # Run evaluation
     evaluate_model(
