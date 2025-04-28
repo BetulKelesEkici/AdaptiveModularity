@@ -1,149 +1,140 @@
-from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import EvalCallback
-from stable_baselines3.common.monitor import Monitor
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 import os
+from stable_baselines3 import PPO
 from env import BuildingMassingEnv
+from stable_baselines3.common.env_checker import check_env
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.callbacks import EvalCallback
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.monitor import Monitor
+import time
 
-# Create main experiments directory
-experiments_dir = "experiments"
-os.makedirs(experiments_dir, exist_ok=True)
+env_config = {
+    "NUM_OF_FLOORS": 1,
+    "NUM_OF_ROWS": 20,
+    "NUM_OF_COLUMNS": 20,
+    "MAX_STEPS": 400,
+}
 
-def generate_experiment_name(env_config, model_params, timesteps, reward_config=None):
-    """
-    Generate a descriptive name for the experiment based on key parameters.
-
-    Args:
-        env_config (dict): Environment configuration
-        model_params (dict): Model hyperparameters
-        reward_config (dict, optional): Reward function configuration
-
-    Returns:
-        str: Generated experiment name
-    """
-    # Extract key parameters
-    env_params = f"{env_config['number_of_rows']}x{env_config['number_of_columns']}x{env_config['number_of_floors']}_{env_config['max_steps']}"
-
-    # model_params_str =  "__".join([f"{k[:3]}-{v:.3f}" for k, v in model_params.items()])
-    model_params_str = f"P-{sum(model_params.values()):.20f}"
-
-    timesteps_str = f"S-{timesteps}"
-
-    # Add reward configuration if provided
-    reward_str = ""
-    if reward_config:
-        reward_str = "_" + "_".join([f"{k}{v}" for k, v in reward_config.items()])
-
-    # Combine all parts
-    experiment_name = f"exp_{env_params}_|_{model_params_str}_|_{timesteps_str}_|_{reward_str}"
-    return experiment_name
-
-def get_next_model_number(experiment_dir):
-    """Get the next available model number in the experiment directory."""
-    models_dir = os.path.join(experiment_dir, "logs")
-    if not os.path.exists(models_dir):
-        return 1
-
-    existing_models = [f for f in os.listdir(models_dir) if f.startswith("PPO_")]
-    if not existing_models:
-        return 1
-
-    # Extract numbers from existing model names and find the maximum
-    model_numbers = [int(f.split("_")[1].split(".")[0]) for f in existing_models]
-    return max(model_numbers) + 1
-
-def create_env(env_config, experiment_dir):
-    """Create and wrap the environment with proper preprocessing."""
+def make_env(type):
     env = BuildingMassingEnv(env_config)
-    # Wrap environment with Monitor for logging
-    env = Monitor(env, os.path.join(experiment_dir, "logs"))
-    # Vectorize environment (required by stable-baselines3)
-    env = DummyVecEnv([lambda: env])
-    # Normalize observations and rewards
-    env = VecNormalize(
-        env,
-        norm_obs=True,  # Normalize observations
-        norm_reward=True,  # Normalize rewards
-        clip_obs=10.,
-        clip_reward=10.,
-    )
+
+    if type == "train":
+        print("Training environment")
+        env = Monitor(env, os.path.join(LOG_DIR, "logs"))
+        env = DummyVecEnv([lambda: env])
+        # env = VecNormalize(env, norm_obs=True, norm_reward=False, clip_obs=100)
+        return env
+    elif type == "eval":
+        print("Eval environment")
+        env = DummyVecEnv([lambda: env])
+        # env = VecNormalize(env, training=False, norm_obs=True, norm_reward=False)
+        return env
+    # env = DummyVecEnv([lambda: env])
     return env
 
-def main():
-    # Environment configuration
-    env_config = {
-        "number_of_floors": 1,
-        "number_of_rows": 20,
-        "number_of_columns": 20,
-        "max_steps": 400
-    }
+def train():
+    train_env = make_env("train")
+    eval_env = make_env("eval")
 
-    # Model hyperparameters
-    model_params = {
-        "learning_rate": 0.00029380954290444977,
-        "n_steps": 2836,
-        "batch_size": 46,
-        "n_epochs": 9,
-        "gamma": 0.9006421625345729,
-        "gae_lambda": 0.966225693997071,
-        "clip_range": 0.347,
-    }
-
-    TIMESTEPS = 25000
-
-    # Generate experiment name and create directory
-    experiment_name = generate_experiment_name(env_config, model_params, TIMESTEPS)
-    experiment_dir = os.path.join(experiments_dir, experiment_name)
-
-    # Create experiment directory structure
-    os.makedirs(os.path.join(experiment_dir, "logs"), exist_ok=True)
-
-    # Get next model number
-    model_number = get_next_model_number(experiment_dir)
-    print(f"\nStarting training for model PPO_{model_number} in experiment: {experiment_name}")
-
-    # Create training environment
-    env = create_env(env_config, experiment_dir)
-
-    # Create evaluation environment
-    eval_env = create_env(env_config, experiment_dir)
-
-    # Create the callback for evaluation during training
     eval_callback = EvalCallback(
         eval_env,
-        best_model_save_path=os.path.join(experiment_dir, "logs", "PPO_" + str(model_number)),
-        log_path=os.path.join(experiment_dir, "logs"),
-        eval_freq=1000,
+        best_model_save_path=os.path.join(LOG_DIR, "best_model"),
+        log_path=os.path.join(LOG_DIR, "logs"),
+        eval_freq=5_000,
+        n_eval_episodes=5,
         deterministic=False,
         render=False
     )
 
-    # Initialize the PPO agent
     model = PPO(
         "MlpPolicy",
-        env,
-        verbose=1,
-        **model_params,
-        tensorboard_log=os.path.join(experiment_dir, "logs")
+        train_env,
+        verbose=0,
+        tensorboard_log=os.path.join(LOG_DIR, "logs"),
     )
 
-    # Train the agent
     model.learn(
-        total_timesteps=TIMESTEPS,
+        total_timesteps=1_000_000,
         callback=eval_callback,
         progress_bar=True
     )
 
+    model.save(os.path.join(LOG_DIR, "last_model.zip"))
+    # train_env.save(os.path.join(LOG_DIR, "vec_normalize.pkl"))
 
-    # Save experiment configuration
-    config = {
-        "env_config": env_config,
-        "model_params": model_params,
-        "timesteps": TIMESTEPS
-    }
-    with open(os.path.join(experiment_dir, "config.json"), "w") as f:
-        import json
-        json.dump(config, f, indent=4)
+def test():
+    test_env = make_env("test")
+    # test_env = VecNormalize.load(os.path.join(LOG_DIR, "vec_normalize.pkl"), test_env)
+    # test_env.training = False
+
+    model_type = input("Enter model type \n 1 - best model \n 2 - last model \n -> ")
+    if model_type == "1":
+        print("Best model")
+        model_path = os.path.join(LOG_DIR, "best_model", "best_model.zip")
+    elif model_type == "2":
+        print("Last model")
+        model_path = os.path.join(LOG_DIR, "last_model.zip")
+    model = PPO.load(model_path)
+
+    obs, _ = test_env.reset()
+    episode_reward = 0
+    terminated = False
+    truncated = False
+
+    while not (terminated or truncated):
+        action, _ = model.predict(obs, deterministic=False)
+        obs, reward, terminated, truncated, _ = test_env.step(action)
+        episode_reward += reward
+
+        test_env.render('human')
+        # time.sleep(0.001)
+        print(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
+        # input("Press Enter to continue...")
+    print(f"Episode finished with total reward: {episode_reward:2f}")
+    test_env.close()
+
+def random():
+    test_env = make_env("test")
+
+    obs, _ = test_env.reset()
+    episode_reward = 0
+    terminated = False
+    truncated = False
+
+    while not (terminated or truncated):
+        action = test_env.action_space.sample()
+        obs, reward, terminated, truncated, _ = test_env.step(action)
+        episode_reward += reward
+
+        test_env.render('human')
+        time.sleep(0.001)
+        print(f"Step reward: {reward:.1f} \t| Episode reward: {episode_reward:.1f}")
+        input("Press Enter to continue...")
+    print(f"Episode finished with total reward: {episode_reward:.1f}\n\n")
+    test_env.close()
+
 
 if __name__ == "__main__":
-    main()
+    # Check the environment
+    # env = BuildingMassingEnv(env_config)
+    # check_env(env, warn=True)
+
+
+    mode = input("Enter mode \n 1 - train \n 2 - test \n 3 - random \n -> ")
+
+    if mode == "3":
+        print("Random mode")
+        random()
+
+    else:
+        id = input("Enter an id to start training: ")
+
+        LOG_DIR = "./logs/" + id
+        os.makedirs(LOG_DIR, exist_ok=True)
+
+        if mode == "1":
+            print("Training mode")
+            train()
+        elif mode == "2":
+            print("Testing mode")
+            test()
