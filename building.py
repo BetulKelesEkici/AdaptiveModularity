@@ -98,6 +98,8 @@ class Building:
 
         for row in self.building_state[floor_idx]:
             for cell in row:
+                cell.set_availability_for_builtups(False)
+                cell.set_availability_for_corridors(False)
                 if cell.type == EMPTY_TYPE:
                     neighbors = self.get_horizontal_neighbors(cell, self.building_state)
 
@@ -110,7 +112,6 @@ class Building:
                         cell.set_availability_for_builtups(True)
                         self.available_cells_for_builtups[floor_idx].append(cell)
                     else:
-                        # TODO : ASGARD - what about corridors??
                         temp_is_available_for_builtups = False
                         for neighbor in neighbors:
                             if neighbor.type == BUILTUP_TYPE:
@@ -120,11 +121,6 @@ class Building:
                         if temp_is_available_for_builtups:
                             cell.set_availability_for_builtups(True)
                             self.available_cells_for_builtups[floor_idx].append(cell)
-                        else:
-                            cell.set_availability_for_builtups(False)
-                else:
-                    cell.set_availability_for_builtups(False)
-                    cell.set_availability_for_corridors(False)
 
     def update_housing_units(self, current_cell):
         horizontal_neighbors = self.get_horizontal_neighbors(
@@ -301,6 +297,8 @@ class Building:
             floor["reward_by_floor"]
             for floor in self.building_reward_by_floors.values()
         )
+
+        score += len(self.housing_units)
 
         return score, terminated
 
