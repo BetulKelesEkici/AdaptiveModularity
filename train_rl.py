@@ -7,6 +7,7 @@ from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from stable_baselines3.common.monitor import Monitor
 import time
+from utils import get_experiment_path
 
 env_config = {
     "NUM_OF_FLOORS": 1,
@@ -62,18 +63,18 @@ def train():
     model.save(os.path.join(LOG_DIR, "last_model.zip"))
     # train_env.save(os.path.join(LOG_DIR, "vec_normalize.pkl"))
 
-def test():
+def test(log_dir):
     test_env = make_env("test")
-    # test_env = VecNormalize.load(os.path.join(LOG_DIR, "vec_normalize.pkl"), test_env)
+    # test_env = VecNormalize.load(os.path.join(log_dir, "vec_normalize.pkl"), test_env)
     # test_env.training = False
 
     model_type = input("Enter model type \n 1 - best model \n 2 - last model \n -> ")
     if model_type == "1":
         print("Best model")
-        model_path = os.path.join(LOG_DIR, "best_model", "best_model.zip")
+        model_path = os.path.join(log_dir, "best_model", "best_model.zip")
     elif model_type == "2":
         print("Last model")
-        model_path = os.path.join(LOG_DIR, "last_model.zip")
+        model_path = os.path.join(log_dir, "last_model.zip")
     model = PPO.load(model_path)
 
     obs, _ = test_env.reset()
@@ -127,14 +128,17 @@ if __name__ == "__main__":
         random()
 
     else:
-        id = input("Enter an id to start training: ")
-
-        LOG_DIR = "./logs/" + id
-        os.makedirs(LOG_DIR, exist_ok=True)
 
         if mode == "1":
+            id = input("Enter the name of experiment to start training: ")
+
+            LOG_DIR = "./logs/" + id
+            os.makedirs(LOG_DIR, exist_ok=True)
             print("Training mode")
             train()
         elif mode == "2":
+
+            experiment_path = get_experiment_path()
+
             print("Testing mode")
-            test()
+            test(experiment_path)
