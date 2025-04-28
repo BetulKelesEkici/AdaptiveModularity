@@ -2,7 +2,7 @@ import gymnasium as gym
 from gymnasium import spaces
 from typing import Optional, Dict, Any
 from building import Building
-from cell import CELL_TYPES, BUILTUP_TYPE, CORRIDOR_TYPE, CORE_TYPE, EMPTY_TYPE
+from cell import ACTION_SPACE_CELL_TYPES, CELL_TYPES, BUILTUP_TYPE, CORRIDOR_TYPE, CORE_TYPE, EMPTY_TYPE
 import numpy as np
 import matplotlib.pyplot as plt
 import cv2
@@ -24,12 +24,14 @@ class BuildingMassingEnv(gym.Env):
         self.MAX_HOUSING_UNITS_COUNT = 100 # Adjust if group_id max differs
         # Define per-feature low and high bounds
         feature_lows = np.array([0, 0, 0, 0])
-        feature_highs = np.array([3, 1, 1, self.MAX_HOUSING_UNITS_COUNT])
+        feature_highs = np.array([1, 1, 1, self.MAX_HOUSING_UNITS_COUNT])
+
+        num_of_cells = self.NUM_OF_FLOORS * self.NUM_OF_ROWS * self.NUM_OF_COLUMNS
 
         self.observation_space = spaces.Box(
-            low = np.tile(feature_lows, (self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS,  1)),
-            high = np.tile(feature_highs, (self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, 1)),
-            shape = (self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, self.NUM_OF_FEATURES),
+            low = np.tile(feature_lows, num_of_cells),
+            high = np.tile(feature_highs, num_of_cells),
+            shape = (num_of_cells * self.NUM_OF_FEATURES,),
             dtype = np.float32
         )
 
@@ -39,7 +41,7 @@ class BuildingMassingEnv(gym.Env):
             self.NUM_OF_FLOORS,
             self.NUM_OF_ROWS,
             self.NUM_OF_COLUMNS,
-            self.NUM_OF_FEATURES,
+            len(ACTION_SPACE_CELL_TYPES),
         ])
 
         # ---- State ----
@@ -61,40 +63,49 @@ class BuildingMassingEnv(gym.Env):
         self.current_reward = 0.0
         self.cumulative_reward = 0.0
 
+        self.current_building_performance = 0.0
+        self.previous_building_performance = 0.0
+
         # Reset the building state
         self.building.reset_building()
         observation = self.get_observation()
 
         # Return the initial observation
+
         return observation, {}
 
     def step(self, action):
         self.current_step += 1
 
-        floor_idx, row_idx, column_idx, cell_type = action
+        floor_idx, row_idx, column_idx, cell_type_id = action
+
+        cell_type = ACTION_SPACE_CELL_TYPES[cell_type_id]
 
         # Perform the action
-        action_result = self.building.perform_action(floor_idx, row_idx, column_idx, CELL_TYPES[cell_type])
+        action_result = self.building.perform_action(floor_idx, row_idx, column_idx, cell_type)
 
         reward = 0.0
         terminated = False
 
         if action_result == "no_available_cell_left":
-            reward = -5
+            reward = -25 * (2 - (self.current_step / self.MAX_STEPS))
+
             print("No available cell left for the action")
+            # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
             terminated = True
         elif action_result == "invalid_action":
-            reward -= 0.1
+            reward = reward - 0.3 * ( 1 + (self.current_step / self.MAX_STEPS))
         else:
             if cell_type == BUILTUP_TYPE:
-                reward += 1
+                reward += 1 + 0.05 * ( 2 + (self.current_step / self.MAX_STEPS))
             elif cell_type == CORRIDOR_TYPE:
-                reward += 1
+                reward += 2 + 0.05 * ( 2 + (self.current_step / self.MAX_STEPS))
 
             self.current_building_performance, terminated_on_action = self.building.evaluate_building(floor_idx)
             if terminated_on_action:
                 print("terminated_on_action")
-                reward = -5
+                # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
+                reward = -25 * (2 - (self.current_step / self.MAX_STEPS))
                 terminated = True
             else:
                 reward += self.current_building_performance - self.previous_building_performance
@@ -107,22 +118,43 @@ class BuildingMassingEnv(gym.Env):
 
         observation = self.get_observation()
 
+        if (terminated or truncated):
+            print(f"Episode {self.current_episode} terminated after {self.current_step} steps with cumulative reward {self.cumulative_reward}")
+
+        # print(f"Step {self.current_step} | Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Reward: {reward:2f} | Cumulative Reward: {self.cumulative_reward:2f}")
         return observation, reward, terminated, truncated, {}
 
-    def get_observation(self):
+    def get_observation(self, log=False):
         obs = np.zeros((self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, self.NUM_OF_FEATURES), dtype=np.float32)
         for floor_idx in range(self.NUM_OF_FLOORS):
-                for row_idx in range(self.NUM_OF_ROWS):
-                    for column_idx in range(self.NUM_OF_COLUMNS):
-                        cell = self.building.building_state[floor_idx][row_idx][column_idx]
+            for row_idx in range(self.NUM_OF_ROWS):
+                for column_idx in range(self.NUM_OF_COLUMNS):
+                    cell = self.building.building_state[floor_idx][row_idx][column_idx]
 
-                        obs[floor_idx, row_idx, column_idx] = np.array([
-                            CELL_TYPES.index(cell.type),
-                            int(cell.is_available_for_corridors),
-                            int(cell.is_available_for_builtups),
-                            cell.unit_id if cell.unit_id is not None else 0
-                        ], dtype=np.float32)
-        return obs
+                    obs[floor_idx, row_idx, column_idx] = np.array([
+                        CELL_TYPES.index(cell.type),
+                        int(cell.is_available_for_corridors),
+                        int(cell.is_available_for_builtups),
+                        cell.unit_id if cell.unit_id is not None else 0
+                    ], dtype=np.float32)
+        if log:
+            shouldCheck  = input("Press 'q' for resuming! Press Enter to continue...")
+            if shouldCheck == "q":
+                print("resuming...")
+            else:
+                while True:
+                    # floor = int(input("Enter floor number: "))
+                    floor = 0
+                    row = int(input("Enter row number: "))
+                    column = int(input("Enter column number: "))
+
+                    cell = self.building.building_state[floor][row][column]
+                    print(cell)
+                    print(obs[floor, row, column])
+                    x = input("Press Enter to continue..., 'x' to exit")
+                    if x == "x":
+                        break
+        return obs.flatten()
 
     def render(self, mode="rgb_array"):
         """Render the 2D environment for floor 0 only."""
@@ -134,6 +166,8 @@ class BuildingMassingEnv(gym.Env):
         if mode == "human":
             cv2.imshow("Building Massing Environment (2D - Floor 0)", bgr_array)
             cv2.waitKey(1)
+            # self.get_observation(True)
+            # input("Last chance! Press Enter to continue...")
 
         return bgr_array if mode == "rgb_array" else True
 
