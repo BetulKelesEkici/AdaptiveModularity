@@ -1,4 +1,5 @@
 import numpy as np
+import os
 
 def plt2arr(fig):
     fig.canvas.draw()
@@ -12,3 +13,29 @@ def remap(num, inMin, inMax, outMin, outMax):
 def has_non_empty_list(dict):
     # Check if any list in the dictionary contains items
     return any(len(items) > 0 for items in dict.values())
+
+def get_experiment_path(experiments_dir = "./logs"):
+    experiments = [d for d in os.listdir(experiments_dir)]
+
+    if not experiments:
+        print("No experiments found in the '" + experiments_dir + "' directory.")
+        exit(1)
+
+    print("Available experiments:")
+    for i, experiment in enumerate(experiments):
+        print(f"{i+1}. {experiment}")
+
+    # Let user choose which experiment to evaluate
+    while True:
+        try:
+            choice = int(input("\nEnter the number of the experiment to evaluate (or 0 to exit): "))
+            if choice == 0:
+                exit(0)
+            if 1 <= choice <= len(experiments):
+                break
+            print("Invalid choice. Please try again.")
+        except ValueError:
+            print("Please enter a valid number.")
+
+    experiment_path = os.path.join(experiments_dir, experiments[choice-1])
+    return experiment_path
