@@ -23,15 +23,15 @@ class BuildingMassingEnv(gym.Env):
         self.NUM_OF_FEATURES = 4 # [cell_type, is_avail_for_corridor, is_avail_for_builtup, group_id]
         self.MAX_HOUSING_UNITS_COUNT = 100 # Adjust if group_id max differs
         # Define per-feature low and high bounds
-        feature_lows = np.array([0, 0, 0, 0])
-        feature_highs = np.array([1, 1, 1, self.MAX_HOUSING_UNITS_COUNT])
+        feature_lows = np.array([0, 0, 0, 0], dtype=np.float32)
+        feature_highs = np.array([1, 1, 1, self.MAX_HOUSING_UNITS_COUNT], dtype=np.float32)
 
         num_of_cells = self.NUM_OF_FLOORS * self.NUM_OF_ROWS * self.NUM_OF_COLUMNS
 
         self.observation_space = spaces.Box(
-            low = np.tile(feature_lows, num_of_cells),
-            high = np.tile(feature_highs, num_of_cells),
-            shape = (num_of_cells * self.NUM_OF_FEATURES,),
+            low = np.concatenate([np.tile(feature_lows, num_of_cells), np.array([0.0], dtype=np.float32)]),
+            high = np.concatenate([np.tile(feature_highs, num_of_cells), np.array([1.0], dtype=np.float32)]),
+            shape = (num_of_cells * self.NUM_OF_FEATURES + 1,),  # +1 because of current step
             dtype = np.float32
         )
 
@@ -88,13 +88,13 @@ class BuildingMassingEnv(gym.Env):
         terminated = False
 
         if action_result == "no_available_cell_left":
-            reward = -25 * (2 - (self.current_step / self.MAX_STEPS))
+            reward = -10 * (2 - (self.current_step / self.MAX_STEPS))
 
             print("No available cell left for the action")
             # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
             terminated = True
         elif action_result == "invalid_action":
-            reward = reward - 0.3 * ( 1 + (self.current_step / self.MAX_STEPS))
+            reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
         else:
             if cell_type == BUILTUP_TYPE:
                 reward += 1 + 0.05 * ( 2 + (self.current_step / self.MAX_STEPS))
@@ -105,7 +105,7 @@ class BuildingMassingEnv(gym.Env):
             if terminated_on_action:
                 print("terminated_on_action")
                 # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
-                reward = -25 * (2 - (self.current_step / self.MAX_STEPS))
+                reward = -10 * (2 - (self.current_step / self.MAX_STEPS))
                 terminated = True
             else:
                 reward += self.current_building_performance - self.previous_building_performance
@@ -154,7 +154,10 @@ class BuildingMassingEnv(gym.Env):
                     x = input("Press Enter to continue..., 'x' to exit")
                     if x == "x":
                         break
-        return obs.flatten()
+
+        flat_obs = obs.flatten()
+        normalized_step = self.current_step / self.MAX_STEPS
+        return np.concatenate([flat_obs, np.array([normalized_step], dtype=np.float32)])
 
     def render(self, mode="rgb_array"):
         """Render the 2D environment for floor 0 only."""
