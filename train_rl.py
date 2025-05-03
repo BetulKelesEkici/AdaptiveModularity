@@ -4,6 +4,9 @@ import argparse
 import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
+import datetime
+import json
+import shutil
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
@@ -38,6 +41,95 @@ DEFAULT_PPO_PARAMS = {
     "ent_coef": 0.0,
 }
 
+def get_timestamp():
+    """Get current timestamp in a readable format for folders and files."""
+    return datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+
+def create_log_structure(experiment_name, continue_training=False, log_dir=None):
+    """
+    Create an organized logging directory structure with timestamps.
+
+    Args:
+        experiment_name: Base name for the experiment
+        continue_training: Whether this is continuing a previous experiment
+        log_dir: Existing log directory if continuing training
+
+    Returns:
+        Dictionary containing paths to the various log directories
+    """
+    timestamp = get_timestamp()
+
+    if continue_training and log_dir:
+        # If continuing training, create a new run folder within existing experiment
+        base_dir = log_dir
+        run_dir = os.path.join(base_dir, f"run_{timestamp}")
+
+        # Read metadata if exists
+        metadata_path = os.path.join(base_dir, "metadata.json")
+        if os.path.exists(metadata_path):
+            with open(metadata_path, 'r') as f:
+                metadata = json.load(f)
+            run_count = metadata.get("run_count", 0) + 1
+        else:
+            run_count = 1
+            metadata = {"experiment_name": experiment_name, "created_at": timestamp}
+
+        # Update metadata
+        metadata["run_count"] = run_count
+        metadata["last_run"] = timestamp
+
+        with open(metadata_path, 'w') as f:
+            json.dump(metadata, f, indent=2)
+    else:
+        # Create a new experiment with timestamp
+        experiment_dir = f"{experiment_name}_{timestamp}"
+        base_dir = os.path.join("./logs", experiment_dir)
+        run_dir = os.path.join(base_dir, "run_initial")
+
+        # Create metadata file
+        metadata = {
+            "experiment_name": experiment_name,
+            "created_at": timestamp,
+            "run_count": 1,
+            "last_run": timestamp
+        }
+
+        os.makedirs(base_dir, exist_ok=True)
+        with open(os.path.join(base_dir, "metadata.json"), 'w') as f:
+            json.dump(metadata, f, indent=2)
+
+    # Create directory structure
+    os.makedirs(run_dir, exist_ok=True)
+
+    # Create subdirectories
+    logs_dir = os.path.join(run_dir, "logs")
+    models_dir = os.path.join(run_dir, "models")
+    checkpoints_dir = os.path.join(run_dir, "checkpoints")
+    best_models_dir = os.path.join(run_dir, "best_models")
+
+    os.makedirs(logs_dir, exist_ok=True)
+    os.makedirs(models_dir, exist_ok=True)
+    os.makedirs(checkpoints_dir, exist_ok=True)
+    os.makedirs(best_models_dir, exist_ok=True)
+
+    # Configure file handler for logging to a file
+    file_handler = logging.FileHandler(os.path.join(logs_dir, "training.log"))
+    file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(file_handler)
+
+    logger.info(f"Created log structure at {base_dir}")
+
+    # Return paths dictionary
+    return {
+        "base_dir": base_dir,
+        "run_dir": run_dir,
+        "logs_dir": logs_dir,
+        "models_dir": models_dir,
+        "checkpoints_dir": checkpoints_dir,
+        "best_models_dir": best_models_dir,
+        "timestamp": timestamp
+    }
+
 def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str, Any] = None) -> Any:
     """
     Create and configure the environment based on the specified type.
@@ -58,9 +150,8 @@ def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str,
     if env_type == "train":
         logger.info("Creating training environment")
         if log_dir:
-            log_path = os.path.join(log_dir, "logs")
-            os.makedirs(log_path, exist_ok=True)
-            env = Monitor(env, log_path)
+            monitor_path = os.path.join(log_dir, "monitor.csv")
+            env = Monitor(env, monitor_path)
         env = DummyVecEnv([lambda: env])
         # Uncomment if you want to normalize observations/rewards
         # env = VecNormalize(env, norm_obs=True, norm_reward=False, clip_obs=10.0)
@@ -79,16 +170,55 @@ def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str,
 
     return env
 
-def train(log_dir: str, continue_training: bool = False, model_path: Optional[str] = None,
-          total_timesteps: int = 1_000_000, env_config: Dict[str, Any] = None,
-          ppo_params: Dict[str, Any] = None) -> None:
+class SaveBestModelCallback(EvalCallback):
+    """Custom callback for saving best models with timestamps to prevent overwriting."""
+
+    def __init__(self, eval_env, best_models_dir, log_dir, eval_freq=5000,
+                 n_eval_episodes=5, deterministic=False, verbose=1):
+        super().__init__(
+            eval_env=eval_env,
+            best_model_save_path=best_models_dir,
+            log_path=log_dir,
+            eval_freq=eval_freq,
+            n_eval_episodes=n_eval_episodes,
+            deterministic=deterministic,
+            verbose=verbose
+        )
+        self.best_models_dir = best_models_dir
+        self.best_mean_reward = -float('inf')
+        self.best_model_path = None
+
+    def _on_step(self):
+        # Call parent class method that performs evaluation
+        result = super()._on_step()
+
+        # If evaluation has been performed and reward improved
+        if self.evaluations_timesteps and self.best_model_path:
+            # Copy the best model to a timestamped file to preserve history
+            if self.last_mean_reward > self.best_mean_reward:
+                self.best_mean_reward = self.last_mean_reward
+                timestamp = get_timestamp()
+                ts_best_model_path = os.path.join(
+                    self.best_models_dir,
+                    f"best_model_{timestamp}_reward_{self.best_mean_reward:.2f}.zip"
+                )
+                if os.path.exists(self.best_model_path):
+                    shutil.copy2(self.best_model_path, ts_best_model_path)
+                    logger.info(f"New best model saved to {ts_best_model_path} with reward {self.best_mean_reward:.2f}")
+
+        return result
+
+def train(experiment_name: str, continue_training: bool = False, model_path: Optional[str] = None,
+          base_log_dir: Optional[str] = None, total_timesteps: int = 1_000_000,
+          env_config: Dict[str, Any] = None, ppo_params: Dict[str, Any] = None) -> None:
     """
-    Train a PPO model.
+    Train a PPO model with improved logging and model saving.
 
     Args:
-        log_dir: Directory for logging and saving models
+        experiment_name: Name of the experiment
         continue_training: Whether to continue training from a saved model
         model_path: Path to the saved model if continue_training is True
+        base_log_dir: Base directory for logs if continue_training is True
         total_timesteps: Total number of timesteps to train for
         env_config: Configuration for the environment
         ppo_params: Hyperparameters for the PPO algorithm
@@ -99,33 +229,40 @@ def train(log_dir: str, continue_training: bool = False, model_path: Optional[st
     if ppo_params is None:
         ppo_params = DEFAULT_PPO_PARAMS
 
-    # Create the log directory if it doesn't exist
-    os.makedirs(log_dir, exist_ok=True)
+    # Create organized log structure
+    log_paths = create_log_structure(experiment_name, continue_training, base_log_dir)
+
+    # Save environment config
+    with open(os.path.join(log_paths['run_dir'], "env_config.json"), 'w') as f:
+        json.dump(env_config, f, indent=2)
+
+    # Save hyperparameters
+    with open(os.path.join(log_paths['run_dir'], "hyperparameters.json"), 'w') as f:
+        json.dump(ppo_params, f, indent=2)
 
     # Create environments for training and evaluation
-    train_env = make_env("train", log_dir, env_config)
+    train_env = make_env("train", log_paths['logs_dir'], env_config)
     eval_env = make_env("eval", None, env_config)
 
     # Set up callbacks
     checkpoint_callback = CheckpointCallback(
         save_freq=50_000,
-        save_path=os.path.join(log_dir, "checkpoints"),
-        name_prefix="ppo_model",
+        save_path=log_paths['checkpoints_dir'],
+        name_prefix=f"ppo_checkpoint",
         save_replay_buffer=False,
         save_vecnormalize=True,
     )
 
-    eval_callback = EvalCallback(
-        eval_env,
-        best_model_save_path=os.path.join(log_dir, "best_model"),
-        log_path=os.path.join(log_dir, "logs"),
+    best_model_callback = SaveBestModelCallback(
+        eval_env=eval_env,
+        best_models_dir=log_paths['best_models_dir'],
+        log_dir=log_paths['logs_dir'],
         eval_freq=5_000,
         n_eval_episodes=5,
-        deterministic=False,
-        render=False
+        deterministic=False
     )
 
-    callback = CallbackList([checkpoint_callback, eval_callback])
+    callback = CallbackList([checkpoint_callback, best_model_callback])
 
     try:
         if continue_training and model_path:
@@ -141,15 +278,17 @@ def train(log_dir: str, continue_training: bool = False, model_path: Optional[st
                 "MlpPolicy",
                 train_env,
                 verbose=1,
-                tensorboard_log=os.path.join(log_dir, "logs"),
+                tensorboard_log=log_paths['logs_dir'],
                 **ppo_params
             )
             n_timesteps = 0
 
         # Create a unique run ID for TensorBoard
-        run_id = f"run_{int(time.time())}"
-        tensorboard_log = os.path.join(log_dir, "logs", run_id)
-        os.makedirs(tensorboard_log, exist_ok=True)
+        run_id = f"run_{log_paths['timestamp']}"
+
+        logger.info(f"Starting training for {total_timesteps} timesteps")
+        logger.info(f"Environment config: {env_config}")
+        logger.info(f"PPO parameters: {ppo_params}")
 
         model.learn(
             total_timesteps=total_timesteps,
@@ -159,25 +298,103 @@ def train(log_dir: str, continue_training: bool = False, model_path: Optional[st
             tb_log_name=run_id  # This creates a new line in TensorBoard
         )
 
-        # Save the final model
-        model_save_path = os.path.join(log_dir, "last_model.zip")
-        logger.info(f"Saving final model to {model_save_path}")
-        model.save(model_save_path)
+        # Save the final model with timestamp
+        final_model_path = os.path.join(log_paths['models_dir'], f"final_model_{get_timestamp()}.zip")
+        logger.info(f"Saving final model to {final_model_path}")
+        model.save(final_model_path)
+
+        # Create a symbolic link or copy to "latest_model.zip" for convenience
+        latest_model_path = os.path.join(log_paths['base_dir'], "latest_model.zip")
+        if os.path.exists(latest_model_path):
+            os.remove(latest_model_path)
+
+        shutil.copy2(final_model_path, latest_model_path)
+        logger.info(f"Created latest model link at {latest_model_path}")
 
         # Save the normalized environment if using VecNormalize
         # if isinstance(train_env, VecNormalize):
-        #     train_env.save(os.path.join(log_dir, "vec_normalize.pkl"))
+        #     norm_path = os.path.join(log_paths['models_dir'], f"vec_normalize_{get_timestamp()}.pkl")
+        #     train_env.save(norm_path)
+        #     latest_norm_path = os.path.join(log_paths['base_dir'], "latest_vec_normalize.pkl")
+        #     if os.path.exists(latest_norm_path):
+        #         os.remove(latest_norm_path)
+        #     shutil.copy2(norm_path, latest_norm_path)
 
     except Exception as e:
         logger.error(f"Error during training: {e}")
         raise
 
-def test(log_dir: str, env_config: Dict[str, Any] = None) -> None:
+    return log_paths['base_dir']
+
+def list_available_models(experiment_path):
+    """List all available models in an experiment directory."""
+    models = []
+
+    # Check for latest model
+    latest_model = os.path.join(experiment_path, "latest_model.zip")
+    if os.path.exists(latest_model):
+        models.append(("latest", latest_model))
+
+    # Find all runs
+    runs = [d for d in os.listdir(experiment_path) if d.startswith("run_") and
+            os.path.isdir(os.path.join(experiment_path, d))]
+
+    for run in runs:
+        run_path = os.path.join(experiment_path, run)
+
+        # Check for final models
+        models_dir = os.path.join(run_path, "models")
+        if os.path.exists(models_dir):
+            final_models = [f for f in os.listdir(models_dir) if f.startswith("final_model_") and f.endswith(".zip")]
+            for model in final_models:
+                models.append((f"{run}/{model}", os.path.join(models_dir, model)))
+
+        # Check for best models
+        best_models_dir = os.path.join(run_path, "best_models")
+        if os.path.exists(best_models_dir):
+            best_models = [f for f in os.listdir(best_models_dir) if f.startswith("best_model") and f.endswith(".zip")]
+            for model in best_models:
+                models.append((f"{run}/{model}", os.path.join(best_models_dir, model)))
+
+        # Check for checkpoints
+        checkpoints_dir = os.path.join(run_path, "checkpoints")
+        if os.path.exists(checkpoints_dir):
+            checkpoints = [f for f in os.listdir(checkpoints_dir) if f.startswith("ppo_checkpoint_") and f.endswith(".zip")]
+            for checkpoint in checkpoints:
+                models.append((f"{run}/{checkpoint}", os.path.join(checkpoints_dir, checkpoint)))
+
+    return models
+
+def select_model_from_experiment(experiment_path):
+    """Let the user select a model from the available models in an experiment."""
+    models = list_available_models(experiment_path)
+
+    if not models:
+        logger.error(f"No models found in {experiment_path}")
+        return None
+
+    logger.info("Available models:")
+    for i, (name, _) in enumerate(models):
+        logger.info(f"{i+1}. {name}")
+
+    while True:
+        try:
+            choice = int(input("Enter the number of the model to use (or 0 to exit): "))
+            if choice == 0:
+                return None
+            if 1 <= choice <= len(models):
+                _, model_path = models[choice-1]
+                return model_path
+            logger.warning("Invalid choice. Please try again.")
+        except ValueError:
+            logger.warning("Please enter a valid number.")
+
+def test(experiment_path: str, env_config: Dict[str, Any] = None) -> None:
     """
     Test a trained model.
 
     Args:
-        log_dir: Directory containing the saved model
+        experiment_path: Path to the experiment directory
         env_config: Configuration for the environment
     """
     if env_config is None:
@@ -186,28 +403,23 @@ def test(log_dir: str, env_config: Dict[str, Any] = None) -> None:
     test_env = make_env("test", None, env_config)
 
     # If you're using VecNormalize, uncomment these lines:
-    # vec_normalize_path = os.path.join(log_dir, "vec_normalize.pkl")
+    # vec_normalize_path = os.path.join(experiment_path, "latest_vec_normalize.pkl")
     # if os.path.exists(vec_normalize_path):
     #     test_env = VecNormalize.load(vec_normalize_path, test_env)
     #     test_env.training = False
     #     test_env.norm_reward = False
 
     try:
-        model_type = input("Enter model type \n 1 - best model \n 2 - last model \n -> ")
-        if model_type == "1":
-            logger.info("Using best model")
-            model_path = os.path.join(log_dir, "best_model", "best_model.zip")
-        elif model_type == "2":
-            logger.info("Using last model")
-            model_path = os.path.join(log_dir, "last_model.zip")
-        else:
-            logger.warning("Invalid model type, defaulting to last model")
-            model_path = os.path.join(log_dir, "last_model.zip")
+        model_path = select_model_from_experiment(experiment_path)
+        if not model_path:
+            logger.warning("No model selected, exiting.")
+            return
 
         if not os.path.exists(model_path):
             logger.error(f"Model not found at {model_path}")
             return
 
+        logger.info(f"Loading model from {model_path}")
         model = PPO.load(model_path)
 
         obs, _ = test_env.reset()
@@ -282,29 +494,38 @@ def evaluate_model(model_path: str, num_episodes: int = 10,
         env_config = DEFAULT_ENV_CONFIG
 
     eval_env = make_env("test", None, env_config)
-    model = PPO.load(model_path)
 
-    total_rewards = []
+    try:
+        logger.info(f"Loading model from {model_path}")
+        model = PPO.load(model_path)
 
-    for episode in range(num_episodes):
-        obs, _ = eval_env.reset()
-        episode_reward = 0
-        terminated = False
-        truncated = False
+        total_rewards = []
 
-        while not (terminated or truncated):
-            action, _ = model.predict(obs, deterministic=True)
-            obs, reward, terminated, truncated, _ = eval_env.step(action)
-            episode_reward += reward
+        for episode in range(num_episodes):
+            obs, _ = eval_env.reset()
+            episode_reward = 0
+            terminated = False
+            truncated = False
 
-        total_rewards.append(episode_reward)
-        logger.info(f"Episode {episode+1}/{num_episodes} - Reward: {episode_reward:.2f}")
+            while not (terminated or truncated):
+                action, _ = model.predict(obs, deterministic=True)
+                obs, reward, terminated, truncated, _ = eval_env.step(action)
+                episode_reward += reward
 
-    mean_reward = sum(total_rewards) / len(total_rewards)
-    logger.info(f"Evaluation - Mean Reward: {mean_reward:.2f}")
+            total_rewards.append(episode_reward)
+            logger.info(f"Episode {episode+1}/{num_episodes} - Reward: {episode_reward:.2f}")
 
-    eval_env.close()
-    return mean_reward
+        mean_reward = sum(total_rewards) / len(total_rewards)
+        logger.info(f"Evaluation - Mean Reward: {mean_reward:.2f}")
+
+        return mean_reward
+
+    except Exception as e:
+        logger.error(f"Error during evaluation: {e}")
+        return float('nan')
+
+    finally:
+        eval_env.close()
 
 def parse_args():
     """Parse command line arguments."""
@@ -411,31 +632,37 @@ if __name__ == "__main__":
 
         if continue_training:
             experiment_path = get_experiment_path()
-
-            model_type_options = {'1': 'best model', '2': 'last model'}
-            print("Select model type:")
-            for key, value in model_type_options.items():
-                print(f"{key} - {value}")
-            model_type = get_user_input("Enter choice", options=model_type_options.keys())
-
-            if model_type == "1":
-                model_path = os.path.join(experiment_path, "best_model", "best_model.zip")
-            elif model_type == "2":
-                model_path = os.path.join(experiment_path, "last_model.zip")
-            else:
-                logger.error("Invalid model type")
+            model_path = select_model_from_experiment(experiment_path)
+            if not model_path:
+                logger.warning("No model selected, exiting.")
                 exit(1)
-            LOG_DIR = experiment_path
         else:
-            id = get_user_input("Enter the name of experiment to start training")
-            LOG_DIR = "./logs/" + id
+            experiment_name = get_user_input("Enter a name for this experiment")
+            experiment_path = None
             model_path = None
 
         # Get timesteps if not provided as argument
         total_timesteps = args.timesteps if args.timesteps is not None else get_user_input("Enter total timesteps for training", 1_000_000, value_type=int)
 
-        train(LOG_DIR, continue_training=continue_training, model_path=model_path,
-              total_timesteps=total_timesteps, env_config=env_config)
+        # Train with new structure
+        if continue_training:
+            new_experiment_path = train(
+                experiment_name=os.path.basename(experiment_path),
+                continue_training=True,
+                model_path=model_path,
+                base_log_dir=experiment_path,
+                total_timesteps=total_timesteps,
+                env_config=env_config
+            )
+        else:
+            new_experiment_path = train(
+                experiment_name=experiment_name,
+                continue_training=False,
+                total_timesteps=total_timesteps,
+                env_config=env_config
+            )
+
+        logger.info(f"Training completed. Results saved to {new_experiment_path}")
 
     elif mode == 'test':
         experiment_path = get_experiment_path()
@@ -446,19 +673,9 @@ if __name__ == "__main__":
 
     elif mode == 'evaluate':
         experiment_path = get_experiment_path()
-
-        model_type_options = {'1': 'best model', '2': 'last model'}
-        print("Select model type:")
-        for key, value in model_type_options.items():
-            print(f"{key} - {value}")
-        model_type = get_user_input("Enter choice", options=model_type_options.keys())
-
-        if model_type == "1":
-            model_path = os.path.join(experiment_path, "best_model", "best_model.zip")
-        elif model_type == "2":
-            model_path = os.path.join(experiment_path, "last_model.zip")
-        else:
-            logger.error("Invalid model type")
+        model_path = select_model_from_experiment(experiment_path)
+        if not model_path:
+            logger.warning("No model selected, exiting.")
             exit(1)
 
         # Get num_episodes if not provided as argument
