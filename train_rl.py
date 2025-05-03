@@ -33,7 +33,7 @@ def make_env(type):
     # env = DummyVecEnv([lambda: env])
     return env
 
-def train():
+def train(continue_training=False, model_path=None):
     train_env = make_env("train")
     eval_env = make_env("eval")
 
@@ -47,17 +47,33 @@ def train():
         render=False
     )
 
-    model = PPO(
-        "MlpPolicy",
-        train_env,
-        verbose=0,
-        tensorboard_log=os.path.join(LOG_DIR, "logs"),
-    )
+    if continue_training and model_path:
+        print(f"Continuing training from model: {model_path}")
+        model = PPO.load(model_path)
+        model.set_env(train_env)
+        # Get the number of timesteps already trained
+        n_timesteps = model.num_timesteps
+        print(f"Resuming from {n_timesteps} timesteps")
+    else:
+        model = PPO(
+            "MlpPolicy",
+            train_env,
+            verbose=0,
+            tensorboard_log=os.path.join(LOG_DIR, "logs"),
+        )
+        n_timesteps = 0
+
+    # Create a unique run ID for TensorBoard
+    run_id = f"run_{int(time.time())}"
+    tensorboard_log = os.path.join(LOG_DIR, "logs", run_id)
+    os.makedirs(tensorboard_log, exist_ok=True)
 
     model.learn(
         total_timesteps=1_000_000,
         callback=eval_callback,
-        progress_bar=True
+        progress_bar=True,
+        reset_num_timesteps=False,  # This ensures we continue from previous timesteps
+        tb_log_name=run_id  # This creates a new line in TensorBoard
     )
 
     model.save(os.path.join(LOG_DIR, "last_model.zip"))
@@ -120,7 +136,6 @@ if __name__ == "__main__":
     # env = BuildingMassingEnv(env_config)
     # check_env(env, warn=True)
 
-
     mode = input("Enter mode \n 1 - train \n 2 - test \n 3 - random \n -> ")
 
     if mode == "3":
@@ -128,17 +143,26 @@ if __name__ == "__main__":
         random()
 
     else:
-
         if mode == "1":
-            id = input("Enter the name of experiment to start training: ")
+            continue_training = input("Do you want to continue training from a previous model? (y/n): ").lower() == 'y'
 
-            LOG_DIR = "./logs/" + id
-            os.makedirs(LOG_DIR, exist_ok=True)
+            if continue_training:
+                experiment_path = get_experiment_path()
+                model_type = input("Enter model type \n 1 - best model \n 2 - last model \n -> ")
+                if model_type == "1":
+                    model_path = os.path.join(experiment_path, "best_model", "best_model.zip")
+                elif model_type == "2":
+                    model_path = os.path.join(experiment_path, "last_model.zip")
+                LOG_DIR = experiment_path
+            else:
+                id = input("Enter the name of experiment to start training: ")
+                LOG_DIR = "./logs/" + id
+                os.makedirs(LOG_DIR, exist_ok=True)
+                model_path = None
+
             print("Training mode")
-            train()
+            train(continue_training=continue_training, model_path=model_path)
         elif mode == "2":
-
             experiment_path = get_experiment_path()
-
             print("Testing mode")
             test(experiment_path)
