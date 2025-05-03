@@ -29,18 +29,6 @@ DEFAULT_ENV_CONFIG = {
     "MAX_STEPS": 400,
 }
 
-# Default PPO hyperparameters
-DEFAULT_PPO_PARAMS = {
-    "learning_rate": 3e-4,
-    "n_steps": 2048,
-    "batch_size": 64,
-    "n_epochs": 10,
-    "gamma": 0.99,
-    "gae_lambda": 0.95,
-    "clip_range": 0.2,
-    "ent_coef": 0.0,
-}
-
 def get_timestamp():
     """Get current timestamp in a readable format for folders and files."""
     return datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -210,7 +198,7 @@ class SaveBestModelCallback(EvalCallback):
 
 def train(experiment_name: str, continue_training: bool = False, model_path: Optional[str] = None,
           base_log_dir: Optional[str] = None, total_timesteps: int = 1_000_000,
-          env_config: Dict[str, Any] = None, ppo_params: Dict[str, Any] = None) -> None:
+          env_config: Dict[str, Any] = None) -> None:
     """
     Train a PPO model with improved logging and model saving.
 
@@ -221,13 +209,9 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
         base_log_dir: Base directory for logs if continue_training is True
         total_timesteps: Total number of timesteps to train for
         env_config: Configuration for the environment
-        ppo_params: Hyperparameters for the PPO algorithm
     """
     if env_config is None:
         env_config = DEFAULT_ENV_CONFIG
-
-    if ppo_params is None:
-        ppo_params = DEFAULT_PPO_PARAMS
 
     # Create organized log structure
     log_paths = create_log_structure(experiment_name, continue_training, base_log_dir)
@@ -235,10 +219,6 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
     # Save environment config
     with open(os.path.join(log_paths['run_dir'], "env_config.json"), 'w') as f:
         json.dump(env_config, f, indent=2)
-
-    # Save hyperparameters
-    with open(os.path.join(log_paths['run_dir'], "hyperparameters.json"), 'w') as f:
-        json.dump(ppo_params, f, indent=2)
 
     # Create environments for training and evaluation
     train_env = make_env("train", log_paths['logs_dir'], env_config)
@@ -278,8 +258,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
                 "MlpPolicy",
                 train_env,
                 verbose=1,
-                tensorboard_log=log_paths['logs_dir'],
-                **ppo_params
+                tensorboard_log=log_paths['logs_dir']
             )
             n_timesteps = 0
 
@@ -288,7 +267,6 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
 
         logger.info(f"Starting training for {total_timesteps} timesteps")
         logger.info(f"Environment config: {env_config}")
-        logger.info(f"PPO parameters: {ppo_params}")
 
         model.learn(
             total_timesteps=total_timesteps,
