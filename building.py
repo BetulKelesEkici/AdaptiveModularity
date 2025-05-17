@@ -3,6 +3,7 @@ import random
 from cell import Cell, EMPTY_TYPE, CORE_TYPE, CORRIDOR_TYPE, BUILTUP_TYPE
 from housing_unit import Housing_unit
 from utils import has_non_empty_list
+from housing_unit_calculation import calculate_best_iou_placement
 
 class Building:
     MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT = 6
@@ -219,7 +220,7 @@ class Building:
                 for neighbor_housing_unit in neighbor_housing_units:
                     temp_housing_unit_cells = neighbor_housing_unit.cells.copy()
                     temp_housing_unit_cells.append(cell_to_append)
-                    candidate_housing_unit_cuboid_rate, _, _ = self.calculate_housing_unit_cuboid_rate(temp_housing_unit_cells)
+                    candidate_housing_unit_cuboid_rate = self.calculate_housing_unit_cuboid_rate2(temp_housing_unit_cells)
 
                     neighbor_housing_units_cuboid_rates.append(
                         {
@@ -285,6 +286,22 @@ class Building:
 
         return cuboid_rate, area, linearity
 
+
+    def calculate_housing_unit_cuboid_rate_2(self, housing_unit_cells):
+
+        if len(housing_unit_cells) == 2:
+            return 1
+        elif len(housing_unit_cells) == 3:
+            return calculate_best_iou_placement(housing_unit_cells, (2, 2))
+        elif len(housing_unit_cells) == 4:
+            return calculate_best_iou_placement(housing_unit_cells, (2, 2))
+        elif len(housing_unit_cells) == 5:
+            return calculate_best_iou_placement(housing_unit_cells, (3, 2))
+        elif len(housing_unit_cells) == 6:
+            return calculate_best_iou_placement(housing_unit_cells, (3, 2))
+        else:
+            return 0
+
     # ========== EVALUATION ==========
 
     def evaluate_building(self, floor_idx):
@@ -330,18 +347,20 @@ class Building:
         reward_by_unit = 0
         num_cells = len(housing_unit.cells)
         if num_cells > 1:
-            reward_by_unit += num_cells * 1
+            # reward_by_unit += num_cells * 1
+            reward_by_unit += self.calculate_housing_unit_cuboid_rate2(housing_unit.cells)
 
-            _, area, linearity = self.calculate_housing_unit_cuboid_rate(housing_unit.cells)
 
-            # BONUS POINTS FOR PERFECT CUBOIDS
-            if area == num_cells and linearity <= 2:
-                if num_cells == 2:
-                    reward_by_unit += num_cells * 0.2
-                elif num_cells > 2 and num_cells <= 4:
-                    reward_by_unit += num_cells * 0.5
-                elif num_cells > 4:
-                    reward_by_unit += num_cells * 1
+            # _, area, linearity = self.calculate_housing_unit_cuboid_rate(housing_unit.cells)
+
+            # # BONUS POINTS FOR PERFECT CUBOIDS
+            # if area == num_cells and linearity <= 2:
+            #     if num_cells == 2:
+            #         reward_by_unit += num_cells * 0.2
+            #     elif num_cells > 2 and num_cells <= 4:
+            #         reward_by_unit += num_cells * 0.5
+            #     elif num_cells > 4:
+            #         reward_by_unit += num_cells * 1
 
         return reward_by_unit
 
