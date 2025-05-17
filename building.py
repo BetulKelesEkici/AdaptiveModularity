@@ -220,7 +220,7 @@ class Building:
                 for neighbor_housing_unit in neighbor_housing_units:
                     temp_housing_unit_cells = neighbor_housing_unit.cells.copy()
                     temp_housing_unit_cells.append(cell_to_append)
-                    candidate_housing_unit_cuboid_rate = self.calculate_housing_unit_cuboid_rate2(temp_housing_unit_cells)
+                    candidate_housing_unit_cuboid_rate = self.calculate_housing_unit_cuboid_rate_2(temp_housing_unit_cells)
 
                     neighbor_housing_units_cuboid_rates.append(
                         {
@@ -348,7 +348,7 @@ class Building:
         num_cells = len(housing_unit.cells)
         if num_cells > 1:
             # reward_by_unit += num_cells * 1
-            reward_by_unit += self.calculate_housing_unit_cuboid_rate2(housing_unit.cells)
+            reward_by_unit += self.calculate_housing_unit_cuboid_rate_2(housing_unit.cells)
 
 
             # _, area, linearity = self.calculate_housing_unit_cuboid_rate(housing_unit.cells)
