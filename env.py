@@ -88,24 +88,24 @@ class BuildingMassingEnv(gym.Env):
         terminated = False
 
         if action_result == "no_available_cell_left":
-            reward = -10 * (2 - (self.current_step / self.MAX_STEPS))
+            reward = -2 * (self.current_step / self.MAX_STEPS)
 
             print("No available cell left for the action")
             # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
             terminated = True
         elif action_result == "invalid_action":
-            reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
+            # reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
+            reward = -0.1
         else:
             if cell_type == BUILTUP_TYPE:
-                reward += 1 + 0.05 * ( 2 + (self.current_step / self.MAX_STEPS))
+                reward = 1
             elif cell_type == CORRIDOR_TYPE:
-                reward += 2 + 0.05 * ( 2 + (self.current_step / self.MAX_STEPS))
+                reward = 1
 
             self.current_building_performance, terminated_on_action = self.building.evaluate_building(floor_idx)
             if terminated_on_action:
                 print("terminated_on_action")
-                # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
-                reward = -10 * (2 - (self.current_step / self.MAX_STEPS))
+                reward = -2 * (self.current_step / self.MAX_STEPS)
                 terminated = True
             else:
                 reward += self.current_building_performance - self.previous_building_performance

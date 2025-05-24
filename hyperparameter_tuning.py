@@ -1,7 +1,7 @@
 import optuna
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import EvalCallback
-from train_rl import create_env
+from train_rl import make_env
 import os
 from optuna.visualization import plot_param_importances, plot_optimization_history
 
@@ -26,16 +26,16 @@ def objective(trial):
     clip_range = trial.suggest_float("clip_range", 0.1, 0.4)
 
     # Environment configuration
-    env_config = {
-        "number_of_floors": 1,
-        "number_of_rows": 20,
-        "number_of_columns": 20,
-        "max_steps": 400
+    DEFAULT_ENV_CONFIG = {
+        "NUM_OF_FLOORS": 1,
+        "NUM_OF_ROWS": 20,
+        "NUM_OF_COLUMNS": 20,
+        "MAX_STEPS": 400,
     }
 
     # Create environments
-    env = create_env(env_config)
-    eval_env = create_env(env_config)
+    env = make_env("train", None, DEFAULT_ENV_CONFIG)
+    eval_env = make_env("eval", None, DEFAULT_ENV_CONFIG)
 
     # Create evaluation callback
     eval_callback = EvalCallback(
@@ -65,7 +65,7 @@ def objective(trial):
     try:
         # Train the model
         model.learn(
-            total_timesteps=250000,  # Reduced timesteps for faster optimization
+            total_timesteps=500_000,  # Reduced timesteps for faster optimization
             callback=eval_callback,
             progress_bar=True
         )

@@ -237,55 +237,6 @@ class Building:
     def cuboid_rate_sort_key(self, item):
         return item["cuboid_rate"]
 
-    def calculate_housing_unit_cuboid_rate(self, housing_unit_cells):
-        if len(housing_unit_cells) > 1:
-            max_column_idx = 0
-            max_row_idx = 0
-            min_column_idx = math.inf
-            min_row_idx = math.inf
-
-            for cell in housing_unit_cells:
-                if cell.column_idx > max_column_idx:
-                    max_column_idx = cell.column_idx
-                if cell.column_idx < min_column_idx:
-                    min_column_idx = cell.column_idx
-                if cell.row_idx > max_row_idx:
-                    max_row_idx = cell.row_idx
-                if cell.row_idx < min_row_idx:
-                    min_row_idx = cell.row_idx
-            bounding_width = abs(max_column_idx - min_column_idx) + 1
-            bounding_height = abs(max_row_idx - min_row_idx) + 1
-            area = bounding_width * bounding_height
-            linearity = max(bounding_width, bounding_height)/min(bounding_width, bounding_height)
-            number_of_cells = len(housing_unit_cells)
-
-            fill_efficiency = number_of_cells / area
-            linearity_penalty = 0
-            if fill_efficiency == 1:
-                # Linearity Penalty (uzun tek boyutlu yapılar için daha yüksek ceza)
-                if bounding_width == 1 or bounding_height == 1:
-                    if number_of_cells == 2:
-                        linearity_penalty = 0.1  # 2 hücre için düşük ceza
-                    elif number_of_cells == 3:
-                        linearity_penalty = 0.4  # 3 hücre için daha yüksek ceza
-                    else:
-                        linearity_penalty = 0.6  # Daha uzun tek boyutlu yapılar için yüksek ceza
-
-            compactness = fill_efficiency * (1 - linearity_penalty)
-
-            if fill_efficiency == 1:
-                cuboid_rate = compactness
-            else:
-            # # Final Cuboid Rate Hesaplama
-                cuboid_rate = compactness
-
-            # Cuboid rate'i sınırlamalar dahilinde tut
-            cuboid_rate = max(0, min(cuboid_rate, 1))
-        else :
-            cuboid_rate, area, linearity = 0, 1 ,0
-
-        return cuboid_rate, area, linearity
-
 
     def calculate_housing_unit_cuboid_rate_2(self, housing_unit_cells):
 
@@ -314,8 +265,6 @@ class Building:
             floor["reward_by_floor"]
             for floor in self.building_reward_by_floors.values()
         )
-
-        score += len(self.housing_units)
 
         return score, terminated
 

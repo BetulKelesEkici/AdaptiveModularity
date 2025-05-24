@@ -256,6 +256,13 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
             model = PPO(
                 "MlpPolicy",
                 train_env,
+                # learning_rate= 0.00024040805416888407,
+                # n_steps= 3046,
+                # batch_size= 44,
+                # n_epochs= 10,
+                # gamma= 0.9376144339662869,
+                # gae_lambda= 0.9565315155006066,
+                # clip_range= 0.10049495111450465,
                 verbose=1,
                 tensorboard_log=log_paths['logs_dir']
             )
