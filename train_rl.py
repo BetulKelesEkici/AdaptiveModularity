@@ -263,6 +263,13 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
                 # gamma= 0.9376144339662869,
                 # gae_lambda= 0.9565315155006066,
                 # clip_range= 0.10049495111450465,
+                learning_rate= 0.0006829377936595236,
+                n_steps= 1032,
+                batch_size= 196,
+                n_epochs= 7,
+                gamma= 0.9904107531755317,
+                gae_lambda= 0.9093146840899063,
+                clip_range= 0.3452842533904598,
                 verbose=1,
                 tensorboard_log=log_paths['logs_dir']
             )
@@ -373,7 +380,7 @@ def select_model_from_experiment(experiment_path):
         except ValueError:
             logger.warning("Please enter a valid number.")
 
-def test(experiment_path: str, env_config: Dict[str, Any] = None) -> None:
+def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Optional[str] = None) -> None:
     """
     Test a trained model.
 
@@ -416,8 +423,13 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None) -> None:
             obs, reward, terminated, truncated, _ = test_env.step(action)
             episode_reward += reward
 
-            test_env.render('human')
+            if save_path is None:
+                test_env.render('human')
+
             logger.info(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
+
+        if save_path is not None:
+            test_env.render('rgb_array', save_path=f"{save_path}.png")
 
         logger.info(f"Episode finished with total reward: {episode_reward:2f}")
 
@@ -452,7 +464,7 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
             test_env.render('human')
             time.sleep(0.001)
             logger.info(f"Step reward: {reward:.1f} \t| Episode reward: {episode_reward:.1f}")
-            input("Press Enter to continue...")
+            # input("Press Enter to continue...")
 
         logger.info(f"Episode finished with total reward: {episode_reward:.1f}")
 
