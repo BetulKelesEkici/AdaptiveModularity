@@ -41,26 +41,35 @@ class Building:
         return initial_available_cells
 
     def init_core_cells(self,init_building_state):
-        row_center_1 = math.floor(self.number_of_rows / 2) - 1
-        row_center_2 = row_center_1 + 1
-        column_center_1 = math.floor(self.number_of_columns / 2) - 1
-        column_center_2 = column_center_1 + 1
+        if self.number_of_rows < 2 or self.number_of_columns < 2:
+            raise ValueError(
+                f"Building dimensions ({self.number_of_rows}x{self.number_of_columns}) "
+                "are too small to place a 2x2 core square. "
+                "Minimum 2x2 grid required."
+            )
+
+        # Top-left corner of the 2x2 core square
+        # Max row index for top-left is self.number_of_rows - 1 (last index) - 1 (for square height of 2) = self.number_of_rows - 2
+        # Max col index for top-left is self.number_of_columns - 1 (last index) - 1 (for square width of 2) = self.number_of_columns - 2
+        rand_row_start = random.randint(0, self.number_of_rows - 2)
+        rand_col_start = random.randint(0, self.number_of_columns - 2)
+
+        core_cell_coordinates = [
+            (rand_row_start, rand_col_start),
+            (rand_row_start, rand_col_start + 1),
+            (rand_row_start + 1, rand_col_start),
+            (rand_row_start + 1, rand_col_start + 1),
+        ]
 
         for floor in init_building_state:
-            center_cell_1 = floor[row_center_1][column_center_1]
-            center_cell_2 = floor[row_center_1][column_center_2]
-            center_cell_3 = floor[row_center_2][column_center_1]
-            center_cell_4 = floor[row_center_2][column_center_2]
+            core_cells_on_floor = []
+            for r_idx, c_idx in core_cell_coordinates:
+                cell = floor[r_idx][c_idx]
+                cell.update_cell_type(CORE_TYPE)
+                core_cells_on_floor.append(cell)
 
-            center_cell_1.update_cell_type(CORE_TYPE)
-            center_cell_2.update_cell_type(CORE_TYPE)
-            center_cell_3.update_cell_type(CORE_TYPE)
-            center_cell_4.update_cell_type(CORE_TYPE)
-
-            self.init_set_neigbors_availability(center_cell_1, init_building_state)
-            self.init_set_neigbors_availability(center_cell_2, init_building_state)
-            self.init_set_neigbors_availability(center_cell_3, init_building_state)
-            self.init_set_neigbors_availability(center_cell_4, init_building_state)
+            for core_cell in core_cells_on_floor:
+                self.init_set_neigbors_availability(core_cell, init_building_state)
 
         return init_building_state
 
