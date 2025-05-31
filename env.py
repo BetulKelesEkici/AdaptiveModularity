@@ -88,7 +88,8 @@ class BuildingMassingEnv(gym.Env):
         terminated = False
 
         if action_result == "no_available_cell_left":
-            reward = -2 * (self.current_step / self.MAX_STEPS)
+            # reward = -2 * (self.current_step / self.MAX_STEPS)
+            reward = -2
 
             print("No available cell left for the action")
             # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
@@ -97,15 +98,17 @@ class BuildingMassingEnv(gym.Env):
             # reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
             reward = -0.1
         else:
-            if cell_type == BUILTUP_TYPE:
-                reward = 1
-            elif cell_type == CORRIDOR_TYPE:
-                reward = 1
+            # if cell_type == BUILTUP_TYPE:
+            #     reward = 1
+            # elif cell_type == CORRIDOR_TYPE:
+            #     reward = 1
+
 
             self.current_building_performance, terminated_on_action = self.building.evaluate_building(floor_idx)
             if terminated_on_action:
                 print("terminated_on_action")
-                reward = -2 * (self.current_step / self.MAX_STEPS)
+                # reward = -2 * (self.current_step / self.MAX_STEPS)
+                reward = -2
                 terminated = True
             else:
                 reward += self.current_building_performance - self.previous_building_performance
@@ -159,7 +162,7 @@ class BuildingMassingEnv(gym.Env):
         normalized_step = self.current_step / self.MAX_STEPS
         return np.concatenate([flat_obs, np.array([normalized_step], dtype=np.float32)])
 
-    def render(self, mode="rgb_array"):
+    def render(self, mode="rgb_array", save_path: Optional[str] = None):
         """Render the 2D environment for floor 0 only."""
         assert mode in ["human", "rgb_array"], "Invalid mode, must be either 'human' or 'rgb_array'"
 
@@ -171,6 +174,9 @@ class BuildingMassingEnv(gym.Env):
             cv2.waitKey(1)
             # self.get_observation(True)
             # input("Last chance! Press Enter to continue...")
+
+        if save_path:
+            cv2.imwrite(save_path, bgr_array)
 
         return bgr_array if mode == "rgb_array" else True
 
