@@ -27,9 +27,9 @@ def objective(trial):
 
     # Environment configuration
     DEFAULT_ENV_CONFIG = {
-        "NUM_OF_FLOORS": 1,
-        "NUM_OF_ROWS": 20,
-        "NUM_OF_COLUMNS": 20,
+        "NUM_OF_FLOORS": 4,
+        "NUM_OF_ROWS": 10,
+        "NUM_OF_COLUMNS": 10,
         "MAX_STEPS": 400,
     }
 
@@ -114,7 +114,12 @@ def optimize_hyperparameters(n_trials=50):
         load_if_exists=True
     )
 
-    study.optimize(objective, n_trials=n_trials)
+    study.optimize(
+        objective,
+        n_trials=n_trials,
+        n_jobs=-1,
+        show_progress_bar= True
+    )
 
     print("Best trial:")
     trial = study.best_trial
@@ -130,7 +135,7 @@ def optimize_hyperparameters(n_trials=50):
     return study.best_params
 
 if __name__ == "__main__":
-    best_params = optimize_hyperparameters(n_trials=50)
+    best_params = optimize_hyperparameters(n_trials=25)
 
     # Save best parameters to a file
     with open("best_hyperparameters.txt", "w") as f:
