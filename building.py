@@ -30,23 +30,14 @@ class Building:
             for floor_idx in range(self.number_of_floors)
         ]
 
-        init_building_state = self.init_core_cells(init_building_state)
+        self.init_core_cells(init_building_state)
 
         return init_building_state
 
     def init_initial_available_cells(self):
-        initial_available_cells = {}
-        for floor_idx in range(self.number_of_floors):
-            initial_available_cells[floor_idx] = []
-        return initial_available_cells
+        return {floor_idx: [] for floor_idx in range(self.number_of_floors)}
 
     def init_core_cells(self,init_building_state):
-        if self.number_of_rows < 2 or self.number_of_columns < 2:
-            raise ValueError(
-                f"Building dimensions ({self.number_of_rows}x{self.number_of_columns}) "
-                "are too small to place a 2x2 core square. "
-                "Minimum 2x2 grid required."
-            )
 
         # Top-left corner of the 2x2 core square
         # Max row index for top-left is self.number_of_rows - 1 (last index) - 1 (for square height of 2) = self.number_of_rows - 2
@@ -62,16 +53,10 @@ class Building:
         ]
 
         for floor in init_building_state:
-            core_cells_on_floor = []
             for r_idx, c_idx in core_cell_coordinates:
                 cell = floor[r_idx][c_idx]
                 cell.update_cell_type(CORE_TYPE)
-                core_cells_on_floor.append(cell)
-
-            for core_cell in core_cells_on_floor:
-                self.init_set_neigbors_availability(core_cell, init_building_state)
-
-        return init_building_state
+                self.init_set_neigbors_availability(cell, init_building_state)
 
     def init_set_neigbors_availability(self, cell, building_state):
         temp_available_neigbors = self.get_horizontal_neighbors(cell, building_state)
