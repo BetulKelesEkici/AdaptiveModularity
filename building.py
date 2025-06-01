@@ -1,4 +1,3 @@
-import math
 import random
 from cell import Cell, EMPTY_TYPE, CORE_TYPE, CORRIDOR_TYPE, BUILTUP_TYPE
 from housing_unit import Housing_unit
