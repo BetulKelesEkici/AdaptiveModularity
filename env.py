@@ -150,12 +150,10 @@ class BuildingMassingEnv(gym.Env):
                 for column_idx in range(self.NUM_OF_COLUMNS):
                     cell = self.building.building_state[floor_idx][row_idx][column_idx]
 
-                    obs[floor_idx, row_idx, column_idx] = np.array([
-                        CELL_TYPES.index(cell.type),
-                        int(cell.is_available_for_corridors),
-                        int(cell.is_available_for_builtups),
-                        cell.unit_id if cell.unit_id is not None else 0
-                    ], dtype=np.float32)
+                    obs[floor_idx, row_idx, column_idx, 0] = float(CELL_TYPES.index(cell.type))
+                    obs[floor_idx, row_idx, column_idx, 1] = float(cell.is_available_for_corridors) # bools convert to 1.0/0.0
+                    obs[floor_idx, row_idx, column_idx, 2] = float(cell.is_available_for_builtups)  # bools convert to 1.0/0.0
+                    obs[floor_idx, row_idx, column_idx, 3] = float(cell.unit_id if cell.unit_id is not None else 0)
         if log:
             shouldCheck  = input("Press 'q' for resuming! Press Enter to continue...")
             if shouldCheck == "q":
