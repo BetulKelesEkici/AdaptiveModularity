@@ -98,22 +98,18 @@ class Building:
                 if cell.type == EMPTY_TYPE:
                     neighbors = self.get_horizontal_neighbors(cell, self.building_state)
 
-                    if any(
-                        neighbor.type == CORE_TYPE or neighbor.type == CORRIDOR_TYPE
-                        for neighbor in neighbors
-                    ):
+                    if any(  neighbor.type in (CORE_TYPE, CORRIDOR_TYPE) for neighbor in neighbors):
                         cell.set_availability_for_corridors(True)
                         self.available_cells_for_corridors[floor_idx].append(cell)
                         cell.set_availability_for_builtups(True)
                         self.available_cells_for_builtups[floor_idx].append(cell)
                     else:
-                        temp_is_available_for_builtups = False
-                        for neighbor in neighbors:
-                            if neighbor.type == BUILTUP_TYPE:
-                                neighbor_housing_unit = self.get_housing_unit_by_id(neighbor.unit_id)
-                                if (len(neighbor_housing_unit.cells) < self.MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT):
-                                    temp_is_available_for_builtups = True
-                        if temp_is_available_for_builtups:
+                        can_extend_builtup = any(
+                            neighbor_cell.type == BUILTUP_TYPE and
+                            len(self.get_housing_unit_by_id(neighbor_cell.unit_id).cells) < self.MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT
+                            for neighbor_cell in neighbors
+                        )
+                        if can_extend_builtup:
                             cell.set_availability_for_builtups(True)
                             self.available_cells_for_builtups[floor_idx].append(cell)
 
