@@ -169,13 +169,6 @@ class Building:
     def get_housing_unit_by_id(self, id):
         return self.housing_units[id]
 
-    def is_all_neighbors_from_same_housing_unit(self, neighbor_cells):
-        housing_unit_id = neighbor_cells[0].unit_id
-        for cell in neighbor_cells:
-            if cell.unit_id != housing_unit_id:
-                return False
-        return True
-
     def decide_housing_unit_to_append(self, cell_to_append, neighbor_housing_units):
 
         if len(neighbor_housing_units) == 0:
@@ -189,12 +182,8 @@ class Building:
             for neighbor_housing_unit in neighbor_housing_units:
                 if len(neighbor_housing_unit.cells) == 1:
                     horizontal_neighbors = self.get_horizontal_neighbors(neighbor_housing_unit.cells[0], self.building_state)
-                    horizontal_empty_neighbors = [
-                        neighbor
-                        for neighbor in horizontal_neighbors
-                        if neighbor.type == EMPTY_TYPE
-                    ]
-                    if len(horizontal_empty_neighbors) == 0:
+                    # Check for no empty horizontal neighbors
+                    if not any(neighbor.type == EMPTY_TYPE for neighbor in horizontal_neighbors):
                         one_cell_housing_units_terminal_condition.append(neighbor_housing_unit)
 
             if len(one_cell_housing_units_terminal_condition) == 1:
@@ -217,15 +206,14 @@ class Building:
                             "cuboid_rate": candidate_housing_unit_cuboid_rate,
                         }
                     )
-
-                neighbor_housing_units_cuboid_rates.sort(
-                    key=self.cuboid_rate_sort_key, reverse=True
-                )
-                return neighbor_housing_units_cuboid_rates[0]["housing_unit"]
+                # Use max() to find the best housing unit based on cuboid rate
+                if not neighbor_housing_units_cuboid_rates: # Should not happen if logic is correct
+                    return None # Or handle error appropriately
+                best_candidate = max(neighbor_housing_units_cuboid_rates, key=self.cuboid_rate_sort_key)
+                return best_candidate["housing_unit"]
 
     def cuboid_rate_sort_key(self, item):
         return item["cuboid_rate"]
-
 
     def calculate_housing_unit_cuboid_rate_2(self, housing_unit_cells):
 
@@ -324,36 +312,16 @@ class Building:
 
             if len(housing_unit.cells) == 1:
                 horizontal_neighbors = self.get_horizontal_neighbors(housing_unit.cells[0], self.building_state)
-                horizontal_empty_neighbors = [
-                    neighbor
-                    for neighbor in horizontal_neighbors
-                    if neighbor.type == EMPTY_TYPE
-                ]
-                if len(horizontal_empty_neighbors) == 0:
+                # Optimized check for no empty horizontal neighbors
+                if not any(neighbor.type == EMPTY_TYPE for neighbor in horizontal_neighbors):
                     terminated = True
 
         return floor_reward, terminated
 
     def get_reward_for_unit(self, housing_unit):
-        reward_by_unit = 0
-        num_cells = len(housing_unit.cells)
-        if num_cells > 1:
-            # reward_by_unit += num_cells * 1
-            reward_by_unit += self.calculate_housing_unit_cuboid_rate_2(housing_unit.cells)
-
-
-            # _, area, linearity = self.calculate_housing_unit_cuboid_rate(housing_unit.cells)
-
-            # # BONUS POINTS FOR PERFECT CUBOIDS
-            # if area == num_cells and linearity <= 2:
-            #     if num_cells == 2:
-            #         reward_by_unit += num_cells * 0.2
-            #     elif num_cells > 2 and num_cells <= 4:
-            #         reward_by_unit += num_cells * 0.5
-            #     elif num_cells > 4:
-            #         reward_by_unit += num_cells * 1
-
-        return reward_by_unit
+        if len(housing_unit.cells) > 1:
+            return self.calculate_housing_unit_cuboid_rate_2(housing_unit.cells)
+        return 0
 
     def get_horizontal_neighbors(self, cell, building_state):
         horizontal_neighbors = []
