@@ -118,7 +118,6 @@ class Building:
             current_cell, self.building_state
         )
 
-        # Optimized check for any housing unit on the current floor
         has_any_hu_on_floor = any(
             hu.floor == current_cell.floor_idx for hu in self.housing_units.values()
         )
@@ -154,12 +153,11 @@ class Building:
                 self.create_new_housing_unit(current_cell, horizontal_neighbors)
 
     def create_new_housing_unit(self, cell, horizontal_neighbors):
-        horizontal_accessibility_neighbors = [
-            neighbor
+        has_accessible_neighbor = any(
+            neighbor.type in (CORE_TYPE, CORRIDOR_TYPE)  # Corrected and optimized condition
             for neighbor in horizontal_neighbors
-            if neighbor.type == CORE_TYPE or CORRIDOR_TYPE
-        ]
-        if len(horizontal_accessibility_neighbors) >= 1:
+        )
+        if has_accessible_neighbor:
             new_housing_unit = Housing_unit(cell.floor_idx)
             new_housing_unit.append_cell(cell)
             self.housing_units[new_housing_unit.id] = new_housing_unit
