@@ -113,17 +113,18 @@ class Building:
                             self.available_cells_for_builtups[floor_idx].append(cell)
 
     def update_housing_units(self, current_cell):
-        horizontal_neighbors = self.get_horizontal_neighbors(
-            current_cell, self.building_state
-        )
 
         has_any_hu_on_floor = any(
             hu.floor == current_cell.floor_idx for hu in self.housing_units.values()
         )
 
         if not has_any_hu_on_floor:
-            self.create_new_housing_unit(current_cell, horizontal_neighbors)
+            self.create_new_housing_unit(current_cell)
             return # Exit early if a new unit was created
+
+        horizontal_neighbors = self.get_horizontal_neighbors(
+            current_cell, self.building_state
+        )
 
         # If we reach here, there are HUs on the floor. Proceed to find neighbors to join.
         neighbor_housing_units = []
@@ -143,27 +144,18 @@ class Building:
                 neighbor_housing_units.append(neighbor_housing_unit)
 
         if not neighbor_housing_units:
-            self.create_new_housing_unit(current_cell, horizontal_neighbors)
+            self.create_new_housing_unit(current_cell)
         else:
             decided_housing_unit = self.decide_housing_unit_to_append(current_cell, neighbor_housing_units)
             if decided_housing_unit is not None: # Check if a unit was actually decided
                 decided_housing_unit.append_cell(current_cell)
             else:
-                self.create_new_housing_unit(current_cell, horizontal_neighbors)
+                self.create_new_housing_unit(current_cell)
 
-    def create_new_housing_unit(self, cell, horizontal_neighbors):
-        has_accessible_neighbor = any(
-            neighbor.type in (CORE_TYPE, CORRIDOR_TYPE)  # Corrected and optimized condition
-            for neighbor in horizontal_neighbors
-        )
-        if has_accessible_neighbor:
-            new_housing_unit = Housing_unit(cell.floor_idx)
-            new_housing_unit.append_cell(cell)
-            self.housing_units[new_housing_unit.id] = new_housing_unit
-        else:
-            raise ValueError(
-                "The current cell can not define new housing unit due to the lack of accessibility to core or corridor!"
-            )
+    def create_new_housing_unit(self, cell):
+        new_housing_unit = Housing_unit(cell.floor_idx)
+        new_housing_unit.append_cell(cell)
+        self.housing_units[new_housing_unit.id] = new_housing_unit
 
     def get_housing_unit_by_id(self, id):
         return self.housing_units[id]
