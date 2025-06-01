@@ -20,6 +20,9 @@ def place_shape_and_find_intersection(cells, shape):
     if not cells:
         return {}
 
+    # Create a map for quick cell lookup
+    cell_map = {(cell.column_idx, cell.row_idx): cell for cell in cells}
+
     # Calculate the bounding box
     min_col, min_row, max_col, max_row = calculate_bounding_box(cells)
 
@@ -41,13 +44,12 @@ def place_shape_and_find_intersection(cells, shape):
     for corner_name, (start_col, start_row) in horizontal_corners.items():
         # Get cells that intersect with the shape placed at this corner
         intersecting_cells = []
-
-        for cell in cells:
-            # Check if the cell is within the shape boundary
-            if (start_col <= cell.column_idx < start_col + shape[1] and
-                start_row <= cell.row_idx < start_row + shape[0]):
-                intersecting_cells.append(cell)
-
+        for r_offset in range(shape[0]):  # Iterate through shape height
+            for c_offset in range(shape[1]):  # Iterate through shape width
+                current_col = start_col + c_offset
+                current_row = start_row + r_offset
+                if (current_col, current_row) in cell_map:
+                    intersecting_cells.append(cell_map[(current_col, current_row)])
         intersections[corner_name] = intersecting_cells
 
     # Only process vertical orientation if the shape is not square
@@ -64,13 +66,13 @@ def place_shape_and_find_intersection(cells, shape):
         for corner_name, (start_col, start_row) in vertical_corners.items():
             # Get cells that intersect with the shape placed at this corner
             intersecting_cells = []
-
-            for cell in cells:
-                # For vertical orientation, swap width and height
-                if (start_col <= cell.column_idx < start_col + shape[0] and
-                    start_row <= cell.row_idx < start_row + shape[1]):
-                    intersecting_cells.append(cell)
-
+            # For vertical orientation, iterate with swapped dimensions
+            for r_offset in range(shape[1]):  # Iterate through shape height (swapped)
+                for c_offset in range(shape[0]):  # Iterate through shape width (swapped)
+                    current_col = start_col + c_offset
+                    current_row = start_row + r_offset
+                    if (current_col, current_row) in cell_map:
+                        intersecting_cells.append(cell_map[(current_col, current_row)])
             intersections[corner_name] = intersecting_cells
 
     return intersections
@@ -98,12 +100,13 @@ def calculate_best_iou_placement(cells, shape):
 
     # Calculate IoU for each placement
     iou_scores = []
+    shape_area = shape[0] * shape[1]
+    num_cells = len(cells)
 
     for placement, intersecting_cells in intersections.items():
         # Calculate areas
-        shape_area = shape[0] * shape[1]
         intersection_area = len(intersecting_cells)
-        union_area = shape_area + len(cells) - intersection_area
+        union_area = shape_area + num_cells - intersection_area
 
         # Calculate IoU
         if union_area > 0:
@@ -203,13 +206,58 @@ def calculate_best_iou_placement(cells, shape):
 # def test_with_sample_cells():
 #     cells = [
 #         Cell(1, 1),
+#         Cell(1, 2),
+#         Cell(1, 3),
+#         Cell(1, 4),
+#         Cell(1, 5),
+#         Cell(1, 6),
+#         Cell(1, 7),
 #         Cell(2, 1),
-#         Cell(3, 1),
 #         Cell(2, 2),
+#         Cell(2, 3),
+#         Cell(2, 4),
+#         Cell(2, 5),
+#         Cell(2, 6),
+#         Cell(2, 7),
+#         Cell(3, 1),
+#         Cell(3, 2),
+#         Cell(3, 3),
+#         Cell(3, 4),
+#         Cell(3, 5),
+#         Cell(3, 6),
+#         Cell(3, 7),
+#         Cell(4, 1),
+#         Cell(4, 2),
+#         Cell(4, 3),
+#         Cell(4, 4),
+#         Cell(4, 5),
+#         Cell(4, 6),
+#         Cell(4, 7),
+#         Cell(5, 1),
+#         Cell(5, 2),
+#         Cell(5, 3),
+#         Cell(5, 4),
+#         Cell(5, 5),
+#         Cell(5, 6),
+#         Cell(5, 7),
+#         Cell(6, 1),
+#         Cell(6, 2),
+#         Cell(6, 3),
+#         Cell(6, 4),
+#         Cell(6, 5),
+#         Cell(6, 6),
+#         Cell(6, 7),
+#         Cell(7, 1),
+#         Cell(7, 2),
+#         Cell(7, 3),
+#         Cell(7, 4),
+#         Cell(7, 5),
+#         Cell(7, 6),
+#         Cell(7, 7),
 #     ]
 
 #     # Shape with height=3, width=2
-#     shape = (2, 2)
+#     shape = (3, 2)
 
 #     # Get intersections
 #     intersections = place_shape_and_find_intersection(cells, shape)
