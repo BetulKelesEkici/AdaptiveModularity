@@ -58,14 +58,14 @@ class Building:
                 cell.update_cell_type(CORE_TYPE)
                 self.init_set_neigbors_availability(cell, init_building_state)
 
-    def init_set_neigbors_availability(self, cell, building_state):
-        temp_available_neigbors = self.get_horizontal_neighbors(cell, building_state)
-        for cell in temp_available_neigbors:
-            if cell.type != CORE_TYPE:
-                cell.set_availability_for_builtups(True)
-                cell.set_availability_for_corridors(True)
-                self.available_cells_for_builtups[cell.floor_idx].append(cell)
-                self.available_cells_for_corridors[cell.floor_idx].append(cell)
+    def init_set_neigbors_availability(self, core_cell, building_state):
+        horizontal_neighbors = self.get_horizontal_neighbors(core_cell, building_state)
+        for neighbor_cell in horizontal_neighbors:
+            if neighbor_cell.type != CORE_TYPE:
+                neighbor_cell.set_availability_for_builtups(True)
+                neighbor_cell.set_availability_for_corridors(True)
+                self.available_cells_for_builtups[neighbor_cell.floor_idx].append(neighbor_cell)
+                self.available_cells_for_corridors[neighbor_cell.floor_idx].append(neighbor_cell)
 
     def perform_action(self, floor_idx, row_idx, column_idx, new_type):
         current_cell = self.building_state[floor_idx][row_idx][column_idx]
@@ -363,23 +363,25 @@ class Building:
     def get_horizontal_neighbors(self, cell, building_state):
         horizontal_neighbors = []
         floor_idx, row_idx, column_idx = cell.floor_idx, cell.row_idx, cell.column_idx
+        num_rows = self.number_of_rows
+        num_cols = self.number_of_columns
 
-        if 0 <= row_idx + 1 < self.number_of_rows:
+        if 0 <= row_idx + 1 < num_rows:
             horizontal_neighbors.append(
                 building_state[floor_idx][row_idx + 1][column_idx]
             )
 
-        if 0 <= row_idx - 1 < self.number_of_rows:
+        if 0 <= row_idx - 1 < num_rows:
             horizontal_neighbors.append(
                 building_state[floor_idx][row_idx - 1][column_idx]
             )
 
-        if 0 <= column_idx + 1 < self.number_of_columns:
+        if 0 <= column_idx + 1 < num_cols:
             horizontal_neighbors.append(
                 building_state[floor_idx][row_idx][column_idx + 1]
             )
 
-        if 0 <= column_idx - 1 < self.number_of_columns:
+        if 0 <= column_idx - 1 < num_cols:
             horizontal_neighbors.append(
                 building_state[floor_idx][row_idx][column_idx - 1]
             )
