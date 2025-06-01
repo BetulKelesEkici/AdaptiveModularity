@@ -117,40 +117,41 @@ class Building:
         horizontal_neighbors = self.get_horizontal_neighbors(
             current_cell, self.building_state
         )
-        current_floor_housing_units = [
-            housing_unit
-            for housing_unit in self.housing_units.values()
-            if housing_unit.floor == current_cell.floor_idx
+
+        # Optimized check for any housing unit on the current floor
+        has_any_hu_on_floor = any(
+            hu.floor == current_cell.floor_idx for hu in self.housing_units.values()
+        )
+
+        if not has_any_hu_on_floor:
+            self.create_new_housing_unit(current_cell, horizontal_neighbors)
+            return # Exit early if a new unit was created
+
+        # If we reach here, there are HUs on the floor. Proceed to find neighbors to join.
+        neighbor_housing_units = []
+        horizontal_builtup_neighbors = [
+            neighbor for neighbor in horizontal_neighbors if neighbor.type == BUILTUP_TYPE
         ]
 
-        if len(current_floor_housing_units) == 0:
+        for builtup_neighbor in horizontal_builtup_neighbors:
+            neighbor_housing_unit = self.get_housing_unit_by_id(
+                builtup_neighbor.unit_id
+            )
+            if (
+                neighbor_housing_unit not in neighbor_housing_units
+                and len(neighbor_housing_unit.cells)
+                < self.MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT
+            ):
+                neighbor_housing_units.append(neighbor_housing_unit)
+
+        if not neighbor_housing_units:
             self.create_new_housing_unit(current_cell, horizontal_neighbors)
         else:
-            neighbor_housing_units = []
-            horizontal_builtup_neighbors = [
-                neighbor
-                for neighbor in horizontal_neighbors
-                if neighbor.type == BUILTUP_TYPE
-            ]
-            for builtup_neighbor in horizontal_builtup_neighbors:
-                neighbor_housing_unit = self.get_housing_unit_by_id(
-                    builtup_neighbor.unit_id
-                )
-                if (
-                    neighbor_housing_unit not in neighbor_housing_units
-                    and len(neighbor_housing_unit.cells)
-                    < self.MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT
-                ):
-                    neighbor_housing_units.append(neighbor_housing_unit)
-
-            if len(neighbor_housing_units) == 0:
-                self.create_new_housing_unit(current_cell, horizontal_neighbors)
+            decided_housing_unit = self.decide_housing_unit_to_append(current_cell, neighbor_housing_units)
+            if decided_housing_unit is not None: # Check if a unit was actually decided
+                decided_housing_unit.append_cell(current_cell)
             else:
-                decided_housing_unit = self.decide_housing_unit_to_append(current_cell, neighbor_housing_units)
-                if decided_housing_unit != None:
-                    decided_housing_unit.append_cell(current_cell)
-                else:
-                    self.create_new_housing_unit(current_cell, horizontal_neighbors)
+                self.create_new_housing_unit(current_cell, horizontal_neighbors)
 
     def create_new_housing_unit(self, cell, horizontal_neighbors):
         horizontal_accessibility_neighbors = [
