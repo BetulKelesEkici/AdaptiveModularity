@@ -22,10 +22,10 @@ logger = logging.getLogger(__name__)
 
 # Default environment configuration
 DEFAULT_ENV_CONFIG = {
-    "NUM_OF_FLOORS": 1,
-    "NUM_OF_ROWS": 20,
-    "NUM_OF_COLUMNS": 20,
-    "MAX_STEPS": 400,
+    "NUM_OF_FLOORS": 8,
+    "NUM_OF_ROWS": 10,
+    "NUM_OF_COLUMNS": 10,
+    "MAX_STEPS": 800,
 }
 
 def get_timestamp():
