@@ -268,14 +268,67 @@ class Building:
 
         floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
 
-        self.building_reward_by_floors[floor_idx] = {"reward_by_floor": floor_reward}
+        # Calculate builtup rate and corridor rate for the specific floor
+        builtup_rate, corridor_rate = self.calculate_floor_rates(floor_idx)
 
-        score = sum(
-            floor["reward_by_floor"]
-            for floor in self.building_reward_by_floors.values()
-        )
+        # Add bonus rewards based on rate ranges
+        builtup_bonus = 0.1 if 50 <= builtup_rate <= 80 else 0.0
+        corridor_bonus = 0.1 if 10 <= corridor_rate <= 20 else 0.0
 
-        return score, terminated
+        self.building_reward_by_floors[floor_idx] = {
+            "reward_by_floor": floor_reward,
+            "builtup_rate": builtup_rate,
+            "corridor_rate": corridor_rate,
+            "builtup_bonus": builtup_bonus,
+            "corridor_bonus": corridor_bonus
+        }
+
+
+        total_reward_by_floor = 0
+        total_builtup_bonus = 0
+        total_corridor_bonus = 0
+
+        for floor_data in self.building_reward_by_floors.values():
+            total_reward_by_floor += floor_data["reward_by_floor"]
+            total_builtup_bonus += floor_data["builtup_bonus"]
+            total_corridor_bonus += floor_data["corridor_bonus"]
+
+
+        # Spatialy
+        # Builtup rate  - 60 / 80
+        # Corridor rate - 10 / 20
+        # Her kat icin + 0.1 punishment yok
+        # Burda performance cikarma yok
+        # her katin degeri sagliyorsa +1 reward
+
+
+        # ==============================
+
+        # Pyramid Type
+        # her kat 0.1
+        # en alt kat 0.1
+        # alti dolu mu diye bak
+
+
+        return total_reward_by_floor, total_builtup_bonus, total_corridor_bonus, terminated
+
+    def calculate_floor_rates(self, floor_idx):
+        """Calculate builtup rate and corridor rate for a specific floor."""
+        total_cells = self.number_of_rows * self.number_of_columns
+        builtup_count = 0
+        corridor_count = 0
+
+        for row in self.building_state[floor_idx]:
+            for cell in row:
+                if cell.type == BUILTUP_TYPE:
+                    builtup_count += 1
+                elif cell.type == CORRIDOR_TYPE:
+                    corridor_count += 1
+
+        builtup_rate = (builtup_count / total_cells) * 100
+        corridor_rate = (corridor_count / total_cells) * 100
+
+        return builtup_rate, corridor_rate
 
     def evaluate_current_floor_housing_units(self, current_cell_floor_idx):
         terminated = False

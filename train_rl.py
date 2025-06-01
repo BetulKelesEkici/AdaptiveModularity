@@ -263,14 +263,15 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
                 # gamma= 0.9376144339662869,
                 # gae_lambda= 0.9565315155006066,
                 # clip_range= 0.10049495111450465,
-                learning_rate= 0.0006829377936595236,
-                n_steps= 1032,
-                batch_size= 196,
-                n_epochs= 7,
-                gamma= 0.9904107531755317,
-                gae_lambda= 0.9093146840899063,
-                clip_range= 0.3452842533904598,
-                verbose=1,
+                #
+                # learning_rate= 0.0006829377936595236,
+                # n_steps= 1032,
+                # batch_size= 196,
+                # n_epochs= 7,
+                # gamma= 0.9904107531755317,
+                # gae_lambda= 0.9093146840899063,
+                # clip_range= 0.3452842533904598,
+                verbose=0,
                 tensorboard_log=log_paths['logs_dir']
             )
             n_timesteps = 0
@@ -462,7 +463,7 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
             episode_reward += reward
 
             test_env.render('human')
-            time.sleep(0.001)
+            # time.sleep(0.001)
             logger.info(f"Step reward: {reward:.1f} \t| Episode reward: {episode_reward:.1f}")
             # input("Press Enter to continue...")
 
