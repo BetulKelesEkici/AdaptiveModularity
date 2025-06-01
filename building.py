@@ -12,7 +12,7 @@ class Building:
         self.number_of_floors = number_of_floors
         self.number_of_rows = number_of_rows
         self.number_of_columns = number_of_columns
-        self.housing_units = []
+        self.housing_units = {}
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
         self.building_state = self.make_init_building_state()
@@ -119,7 +119,7 @@ class Building:
         )
         current_floor_housing_units = [
             housing_unit
-            for housing_unit in self.housing_units
+            for housing_unit in self.housing_units.values()
             if housing_unit.floor == current_cell.floor_idx
         ]
 
@@ -161,14 +161,14 @@ class Building:
         if len(horizontal_accessibility_neighbors) >= 1:
             new_housing_unit = Housing_unit(cell.floor_idx)
             new_housing_unit.append_cell(cell)
-            self.housing_units.append(new_housing_unit)
+            self.housing_units[new_housing_unit.id] = new_housing_unit
         else:
             raise ValueError(
                 "The current cell can not define new housing unit due to the lack of accessibility to core or corridor!"
             )
 
     def get_housing_unit_by_id(self, id):
-        return [housing_unit for housing_unit in self.housing_units if housing_unit.id == id][0]
+        return self.housing_units[id]
 
     def is_all_neighbors_from_same_housing_unit(self, neighbor_cells):
         housing_unit_id = neighbor_cells[0].unit_id
@@ -316,7 +316,7 @@ class Building:
         floor_reward = 0
         current_floor_housing_units = [
             housing_unit
-            for housing_unit in self.housing_units
+            for housing_unit in self.housing_units.values()
             if housing_unit.floor == current_cell_floor_idx
         ]
 
@@ -395,7 +395,7 @@ class Building:
     def reset_building(self):
         Housing_unit.last_housing_unit_id = 0
         Cell.last_cell_id = 0
-        self.housing_units = []
+        self.housing_units = {}
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
         self.building_state = self.make_init_building_state()
