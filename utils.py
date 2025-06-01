@@ -10,9 +10,9 @@ def plt2arr(fig):
 def remap(num, inMin, inMax, outMin, outMax):
     return outMin + (float(num - inMin) / float(inMax - inMin) * (outMax- outMin))
 
-def has_non_empty_list(dict):
+def has_non_empty_list(dictionary_of_lists):
     # Check if any list in the dictionary contains items
-    return any(len(items) > 0 for items in dict.values())
+    return any(items for items in dictionary_of_lists.values())
 
 def get_experiment_path(experiments_dir = "./logs"):
     experiments = [d for d in os.listdir(experiments_dir)]
