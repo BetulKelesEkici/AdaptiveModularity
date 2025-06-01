@@ -1,4 +1,3 @@
-
 class Housing_unit:
 
     last_housing_unit_id = 1
@@ -14,11 +13,4 @@ class Housing_unit:
         cell.unit_id = self.id
 
     def __str__(self) -> str:
-        return (
-            "HousingUnit => id: "
-            + str(self.id)
-            + " | floor: "
-            + str(self.floor)
-            + " | cells: "
-            + str(self.cells)
-        )
+        return f"HousingUnit => id: {self.id} | floor: {self.floor} | cells: {self.cells}"
