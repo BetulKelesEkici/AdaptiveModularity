@@ -104,6 +104,12 @@ class BuildingMassingEnv(gym.Env):
         elif action_result == "invalid_action":
             # reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
             reward = -0.1
+
+            _, total_builtup_bonus, total_corridor_bonus = self.building.get_total_rewards()
+
+            reward += total_builtup_bonus
+            reward += total_corridor_bonus
+
         else:
             total_reward_by_floor, total_builtup_bonus, total_corridor_bonus, terminated_on_action = self.building.evaluate_building(floor_idx)
 
