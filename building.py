@@ -231,8 +231,23 @@ class Building:
         builtup_rate, corridor_rate = self.calculate_floor_rates(floor_idx)
 
         # Add bonus rewards based on rate ranges
-        builtup_bonus = 0.1 if 50 <= builtup_rate <= 80 else 0.0
-        corridor_bonus = 0.1 if 10 <= corridor_rate <= 20 else 0.0
+        builtup_bonus = 0.0
+        corridor_bonus = 0.0
+
+        if builtup_rate < 50:
+            builtup_bonus = 0.1 * builtup_rate/100
+            # print(f"Builtup rate {builtup_rate}% is below optimal range [50-80]. Adding bonus: {builtup_bonus}")
+        elif 50 <= builtup_rate <= 80:
+            builtup_bonus = 0.1
+            print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
+
+        if corridor_rate < 10:
+            corridor_bonus = 0.1 * corridor_rate/100
+            # print(f"Corridor rate {corridor_rate}% is below optimal range [10-20]. Adding bonus: {corridor_bonus}")
+        elif 10 <= corridor_rate <= 20:
+            corridor_bonus = 0.1
+            print(f"Corridor rate {corridor_rate}% is within optimal range [10-20]. Adding bonus: {corridor_bonus}")
+
 
         self.building_reward_by_floors[floor_idx] = {
             "reward_by_floor": floor_reward,
@@ -243,14 +258,7 @@ class Building:
         }
 
 
-        total_reward_by_floor = 0
-        total_builtup_bonus = 0
-        total_corridor_bonus = 0
-
-        for floor_data in self.building_reward_by_floors.values():
-            total_reward_by_floor += floor_data["reward_by_floor"]
-            total_builtup_bonus += floor_data["builtup_bonus"]
-            total_corridor_bonus += floor_data["corridor_bonus"]
+        total_reward_by_floor, total_builtup_bonus, total_corridor_bonus = self.get_total_rewards()
 
 
         # Spatialy
@@ -270,6 +278,18 @@ class Building:
 
 
         return total_reward_by_floor, total_builtup_bonus, total_corridor_bonus, terminated
+
+    def get_total_rewards(self):
+        total_reward_by_floor = 0
+        total_builtup_bonus = 0
+        total_corridor_bonus = 0
+
+        for floor_data in self.building_reward_by_floors.values():
+            total_reward_by_floor += floor_data["reward_by_floor"]
+            total_builtup_bonus += floor_data["builtup_bonus"]
+            total_corridor_bonus += floor_data["corridor_bonus"]
+
+        return total_reward_by_floor, total_builtup_bonus, total_corridor_bonus
 
     def calculate_floor_rates(self, floor_idx):
         """Calculate builtup rate and corridor rate for a specific floor."""
