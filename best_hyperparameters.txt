@@ -1,0 +1,11 @@
+Best Hyperparameters:
+learning_rate: 0.0001912585026312172
+n_steps: 4096
+batch_size: 256
+n_epochs: 10
+gamma: 0.9785802968048839
+gae_lambda: 0.9315737997625875
+clip_range: 0.12595634030408387
+vf_coef: 0.45918342313283883
+ent_coef: 0.003428099656533655
+activation_fn: tanh
