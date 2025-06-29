@@ -160,8 +160,17 @@ def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str,
 
     elif env_type == "eval":
         logger.info("Creating evaluation environment")
-        # For evaluation, we typically use a single environment
-        env = DummyVecEnv([lambda: BuildingMassingEnv(env_config)])
+        # For evaluation, we typically use a single environment and wrap it with a Monitor
+        def _init_eval():
+            env = BuildingMassingEnv(env_config)
+            env = Monitor(env)  # Wrap with Monitor for accurate evaluation
+            return env
+
+        # When using SubprocVecEnv for training (n_envs > 1), use it for eval too to avoid warnings.
+        if n_envs > 1:
+            env = SubprocVecEnv([_init_eval])
+        else:
+            env = DummyVecEnv([_init_eval])
         # Uncomment if normalizing the training environment
         # env = VecNormalize(env, training=False, norm_obs=True, norm_reward=False)
         return env
@@ -237,7 +246,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
 
     # Create environments for training and evaluation
     train_env = make_env("train", log_paths['logs_dir'], env_config, n_envs=n_envs)
-    eval_env = make_env("eval", None, env_config)
+    eval_env = make_env("eval", None, env_config, n_envs=n_envs)
 
     # Set up callbacks
     checkpoint_callback = CheckpointCallback(
