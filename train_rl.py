@@ -7,10 +7,11 @@ from typing import Dict, Any, Optional
 import datetime
 import json
 import shutil
+import multiprocessing
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, SubprocVecEnv
 from stable_baselines3.common.callbacks import EvalCallback, CheckpointCallback, CallbackList
 from stable_baselines3.common.monitor import Monitor
 from env import BuildingMassingEnv
@@ -117,7 +118,21 @@ def create_log_structure(experiment_name, continue_training=False, log_dir=None)
         "timestamp": timestamp
     }
 
-def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str, Any] = None) -> Any:
+def make_env_creator(env_config, log_dir=None, rank=0):
+    """
+    Creates a function that returns an environment instance.
+    """
+    def _init():
+        env = BuildingMassingEnv(env_config)
+        # Pass the log directory to Monitor, not a specific file.
+        # This allows each process to create its own monitor file.
+        if log_dir:
+            monitor_path = os.path.join(log_dir, f"{rank}")
+            env = Monitor(env, monitor_path)
+        return env
+    return _init
+
+def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str, Any] = None, n_envs: int = 1) -> Any:
     """
     Create and configure the environment based on the specified type.
 
@@ -125,6 +140,7 @@ def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str,
         env_type: Type of environment to create ("train", "eval", or "test")
         log_dir: Directory for logging
         env_config: Configuration parameters for the environment
+        n_envs: Number of parallel environments for training
 
     Returns:
         Configured environment
@@ -132,30 +148,29 @@ def make_env(env_type: str, log_dir: Optional[str] = None, env_config: Dict[str,
     if env_config is None:
         env_config = DEFAULT_ENV_CONFIG
 
-    env = BuildingMassingEnv(env_config)
-
     if env_type == "train":
-        logger.info("Creating training environment")
-        if log_dir:
-            monitor_path = os.path.join(log_dir, "monitor.csv")
-            env = Monitor(env, monitor_path)
-        env = DummyVecEnv([lambda: env])
+        logger.info(f"Creating training environment with {n_envs} processes")
+        if n_envs > 1:
+            env = SubprocVecEnv([make_env_creator(env_config, log_dir, i) for i in range(n_envs)])
+        else:
+            env = DummyVecEnv([make_env_creator(env_config, log_dir, 0)])
         # Uncomment if you want to normalize observations/rewards
         # env = VecNormalize(env, norm_obs=True, norm_reward=False, clip_obs=10.0)
         return env
 
     elif env_type == "eval":
         logger.info("Creating evaluation environment")
-        env = DummyVecEnv([lambda: env])
+        # For evaluation, we typically use a single environment
+        env = DummyVecEnv([lambda: BuildingMassingEnv(env_config)])
         # Uncomment if normalizing the training environment
         # env = VecNormalize(env, training=False, norm_obs=True, norm_reward=False)
         return env
 
     elif env_type == "test":
         logger.info("Creating test environment")
-        return env
+        return BuildingMassingEnv(env_config)
 
-    return env
+    return BuildingMassingEnv(env_config)
 
 class SaveBestModelCallback(EvalCallback):
     """Custom callback for saving best models with timestamps to prevent overwriting."""
@@ -197,7 +212,7 @@ class SaveBestModelCallback(EvalCallback):
 
 def train(experiment_name: str, continue_training: bool = False, model_path: Optional[str] = None,
           base_log_dir: Optional[str] = None, total_timesteps: int = 1_000_000,
-          env_config: Dict[str, Any] = None) -> None:
+          env_config: Dict[str, Any] = None, n_envs: int = 1) -> None:
     """
     Train a PPO model with improved logging and model saving.
 
@@ -208,6 +223,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
         base_log_dir: Base directory for logs if continue_training is True
         total_timesteps: Total number of timesteps to train for
         env_config: Configuration for the environment
+        n_envs: Number of parallel environments
     """
     if env_config is None:
         env_config = DEFAULT_ENV_CONFIG
@@ -220,7 +236,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
         json.dump(env_config, f, indent=2)
 
     # Create environments for training and evaluation
-    train_env = make_env("train", log_paths['logs_dir'], env_config)
+    train_env = make_env("train", log_paths['logs_dir'], env_config, n_envs=n_envs)
     eval_env = make_env("eval", None, env_config)
 
     # Set up callbacks
@@ -553,6 +569,9 @@ def parse_args():
     parser.add_argument('--num_episodes', type=int, default=None,
                         help='Number of episodes for evaluation')
 
+    parser.add_argument('--n_envs', type=int, default=None,
+                        help='Number of parallel environments for training')
+
     return parser.parse_args()
 
 def get_user_input(prompt, default=None, options=None, value_type=str):
@@ -641,6 +660,10 @@ if __name__ == "__main__":
         # Get timesteps if not provided as argument
         total_timesteps = args.timesteps if args.timesteps is not None else get_user_input("Enter total timesteps for training", 1_000_000, value_type=int)
 
+        # Get number of environments
+        default_n_envs = max(1, multiprocessing.cpu_count() // 2)
+        n_envs = args.n_envs if args.n_envs is not None else get_user_input("Enter number of parallel environments", default_n_envs, value_type=int)
+
         # Train with new structure
         if continue_training:
             new_experiment_path = train(
@@ -649,14 +672,16 @@ if __name__ == "__main__":
                 model_path=model_path,
                 base_log_dir=experiment_path,
                 total_timesteps=total_timesteps,
-                env_config=env_config
+                env_config=env_config,
+                n_envs=n_envs
             )
         else:
             new_experiment_path = train(
                 experiment_name=experiment_name,
                 continue_training=False,
                 total_timesteps=total_timesteps,
-                env_config=env_config
+                env_config=env_config,
+                n_envs=n_envs
             )
 
         logger.info(f"Training completed. Results saved to {new_experiment_path}")
