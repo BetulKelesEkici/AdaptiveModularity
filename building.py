@@ -235,14 +235,14 @@ class Building:
         corridor_bonus = 0.0
 
         if builtup_rate < 50:
-            builtup_bonus = 0.1 * builtup_rate/100
+            builtup_bonus = 0.1 * builtup_rate / 200
             # print(f"Builtup rate {builtup_rate}% is below optimal range [50-80]. Adding bonus: {builtup_bonus}")
         elif 50 <= builtup_rate <= 80:
             builtup_bonus = 0.1
             print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
 
         if corridor_rate < 10:
-            corridor_bonus = 0.1 * corridor_rate/100
+            corridor_bonus = 0.1 * corridor_rate / 100
             # print(f"Corridor rate {corridor_rate}% is below optimal range [10-20]. Adding bonus: {corridor_bonus}")
         elif 10 <= corridor_rate <= 20:
             corridor_bonus = 0.1
