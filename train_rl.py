@@ -8,6 +8,7 @@ import datetime
 import json
 import shutil
 import multiprocessing
+import torch
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
@@ -281,21 +282,16 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
             model = PPO(
                 "MlpPolicy",
                 train_env,
-                # learning_rate= 0.00024040805416888407,
-                # n_steps= 3046,
-                # batch_size= 44,
-                # n_epochs= 10,
-                # gamma= 0.9376144339662869,
-                # gae_lambda= 0.9565315155006066,
-                # clip_range= 0.10049495111450465,
-                #
-                # learning_rate= 0.0006829377936595236,
-                # n_steps= 1032,
-                # batch_size= 196,
-                # n_epochs= 7,
-                # gamma= 0.9904107531755317,
-                # gae_lambda= 0.9093146840899063,
-                # clip_range= 0.3452842533904598,
+                learning_rate=0.0002755787683853567,
+                n_steps=4096,
+                batch_size=64,
+                n_epochs=4,
+                gamma=0.99479991372764,
+                gae_lambda=0.9269488596823459,
+                clip_range=0.24123573992099434,
+                vf_coef=0.41441780711240295,
+                ent_coef=0.00144904632682088,
+                policy_kwargs=dict(activation_fn=torch.nn.ReLU),
                 verbose=0,
                 tensorboard_log=log_paths['logs_dir']
             )
@@ -489,7 +485,7 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
 
             test_env.render('human')
             # time.sleep(0.001)
-            logger.info(f"Step reward: {reward:.1f} \t| Episode reward: {episode_reward:.1f}")
+            logger.info(f"Step reward: {reward:.4f} \t| Episode reward: {episode_reward:.4f}")
             # input("Press Enter to continue...")
 
         logger.info(f"Episode finished with total reward: {episode_reward:.1f}")
