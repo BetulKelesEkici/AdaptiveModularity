@@ -103,18 +103,12 @@ class BuildingMassingEnv(gym.Env):
             terminated = True
         elif action_result == "invalid_action":
             # reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
-            reward = -0.1
-
-            _, total_builtup_bonus, total_corridor_bonus = self.building.get_total_rewards()
-
-            reward += total_builtup_bonus
-            reward += total_corridor_bonus
-
+            reward = ((- 1 / self.NUM_OF_FLOORS) / 10) / 4
         else:
-            total_reward_by_floor, total_builtup_bonus, total_corridor_bonus, terminated_on_action = self.building.evaluate_building(floor_idx)
+            total_reward, terminated_on_action = self.building.evaluate_building(floor_idx)
 
             # Update current building performance with total reward
-            self.current_building_performance = total_reward_by_floor
+            self.current_building_performance = total_reward
 
             if terminated_on_action:
                 # print("terminated_on_action")
@@ -123,11 +117,9 @@ class BuildingMassingEnv(gym.Env):
                 terminated = True
             else:
                 reward += self.current_building_performance - self.previous_building_performance
-                reward += total_builtup_bonus
-                reward += total_corridor_bonus
 
                 # print(f"================================================")
-                # print(f"reward_by_floor: {total_reward_by_floor}")
+                # print(f"housing_units_reward: {total_housing_units_reward}")
                 # print(f"step_performance: {self.current_building_performance - self.previous_building_performance}")
                 # print(f"---")
                 # print(f"BUILTUP_BONUS: {total_builtup_bonus}")
@@ -245,8 +237,8 @@ class BuildingMassingEnv(gym.Env):
         if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
             reward_text_str = "Floor Rewards:\n"
             for floor_idx, rewards in self.building.building_reward_by_floors.items():
-                rbf, br, cr, bb, cb = rewards.get('reward_by_floor',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
-                reward_text_str += f"F{floor_idx}: R: {rbf:.1f} | B: {br:.0f}% -> {bb:.1f} | C: {cr:.0f}% -> {cb:.1f}\n"
+                rbf, br, cr, bb, cb = rewards.get('housing_units_reward',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
+                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
             ax.text2D(0.01, 0.99, reward_text_str, transform=ax.transAxes, fontsize=10,
                      verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
 
@@ -259,8 +251,8 @@ class BuildingMassingEnv(gym.Env):
             legend_elements.append(plt.Rectangle((0,0),1,1, facecolor=color[:3], label=f'Unit {i+1}'))
         ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=(1.12, 1.02), fontsize='small')
 
-        reward_val = float("{0:.2f}".format(self.current_reward))
-        cum_reward_val = float("{0:.2f}".format(self.cumulative_reward))
+        reward_val = float("{0:.4f}".format(self.current_reward))
+        cum_reward_val = float("{0:.4f}".format(self.cumulative_reward))
         plot_title = f"Ep {self.current_episode} | Step {self.current_step} | R {reward_val} | CumR {cum_reward_val}"
         ax.set_title(plot_title, fontsize=10)
 
@@ -364,14 +356,14 @@ class BuildingMassingEnv(gym.Env):
         if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
             reward_text_str = "Floor Rewards:\n"
             for floor_idx, rewards in self.building.building_reward_by_floors.items():
-                rbf, br, cr, bb, cb = rewards.get('reward_by_floor',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
-                reward_text_str += f"F{floor_idx}: R: {rbf:.1f} | B: {br:.0f}% -> {bb:.1f} | C: {cr:.0f}% -> {cb:.1f}\n"
+                rbf, br, cr, bb, cb = rewards.get('housing_units_reward',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
+                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
             temp_ax.text2D(0.01, 0.99, reward_text_str, transform=temp_ax.transAxes, fontsize=10,
                          verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
         legend_elements = [plt.Rectangle((0,0),1,1,fc=(.8,.8,.8),label='Builtup'), plt.Rectangle((0,0),1,1,fc=(.5,.5,.5),label='Core'), plt.Rectangle((0,0),1,1,fc=(.7,.78,.76),label='Corridor')]
         for i,color in enumerate(unit_colors_list): legend_elements.append(plt.Rectangle((0,0),1,1,fc=color[:3],label=f'Unit {i+1}'))
         temp_ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=(1.12, 1.02), fontsize='small')
-        reward_val, cum_reward_val = float(f"{self.current_reward:.2f}"), float(f"{self.cumulative_reward:.2f}")
+        reward_val, cum_reward_val = float(f"{self.current_reward:.4f}"), float(f"{self.cumulative_reward:.4f}")
         temp_ax.set_title(f"Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val}", fontsize=10)
 
         frame = plt2arr(temp_fig)
