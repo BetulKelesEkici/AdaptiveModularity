@@ -11,6 +11,7 @@ class Building:
         self.number_of_floors = number_of_floors
         self.number_of_rows = number_of_rows
         self.number_of_columns = number_of_columns
+        self.total_cell_count = self.number_of_floors * self.number_of_rows * self.number_of_columns
         self.housing_units = {}
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
@@ -225,7 +226,8 @@ class Building:
 
     def evaluate_building(self, floor_idx):
 
-        floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
+        floor_housing_units_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
+        # print(floor_housing_units_reward)
 
         # Calculate builtup rate and corridor rate for the specific floor
         builtup_rate, corridor_rate = self.calculate_floor_rates(floor_idx)
@@ -235,22 +237,20 @@ class Building:
         corridor_bonus = 0.0
 
         if builtup_rate < 50:
-            builtup_bonus = 0.1 * builtup_rate / 200
-            # print(f"Builtup rate {builtup_rate}% is below optimal range [50-80]. Adding bonus: {builtup_bonus}")
+            builtup_bonus = (1 / self.number_of_floors) * (builtup_rate / 50)
         elif 50 <= builtup_rate <= 80:
-            builtup_bonus = 0.1
+            builtup_bonus = (1 / self.number_of_floors)
             print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
 
         if corridor_rate < 10:
-            corridor_bonus = 0.1 * corridor_rate / 100
-            # print(f"Corridor rate {corridor_rate}% is below optimal range [10-20]. Adding bonus: {corridor_bonus}")
+            corridor_bonus = (1 / self.number_of_floors) * (corridor_rate / 10)
         elif 10 <= corridor_rate <= 20:
-            corridor_bonus = 0.1
-            print(f"Corridor rate {corridor_rate}% is within optimal range [10-20]. Adding bonus: {corridor_bonus}")
+            corridor_bonus = (1 / self.number_of_floors)
+            # print(f"Corridor rate {corridor_rate}% is within optimal range [10-20]. Adding bonus: {corridor_bonus}")
 
 
         self.building_reward_by_floors[floor_idx] = {
-            "reward_by_floor": floor_reward,
+            "housing_units_reward": floor_housing_units_reward,
             "builtup_rate": builtup_rate,
             "corridor_rate": corridor_rate,
             "builtup_bonus": builtup_bonus,
@@ -258,16 +258,7 @@ class Building:
         }
 
 
-        total_reward_by_floor, total_builtup_bonus, total_corridor_bonus = self.get_total_rewards()
-
-
-        # Spatialy
-        # Builtup rate  - 60 / 80
-        # Corridor rate - 10 / 20
-        # Her kat icin + 0.1 punishment yok
-        # Burda performance cikarma yok
-        # her katin degeri sagliyorsa +1 reward
-
+        total_reward = self.get_total_reward()
 
         # ==============================
 
@@ -277,19 +268,19 @@ class Building:
         # alti dolu mu diye bak
 
 
-        return total_reward_by_floor, total_builtup_bonus, total_corridor_bonus, terminated
+        return total_reward, terminated
 
-    def get_total_rewards(self):
-        total_reward_by_floor = 0
+    def get_total_reward(self):
+        total_housing_units_reward = 0
         total_builtup_bonus = 0
         total_corridor_bonus = 0
 
         for floor_data in self.building_reward_by_floors.values():
-            total_reward_by_floor += floor_data["reward_by_floor"]
+            total_housing_units_reward += floor_data["housing_units_reward"]
             total_builtup_bonus += floor_data["builtup_bonus"]
             total_corridor_bonus += floor_data["corridor_bonus"]
 
-        return total_reward_by_floor, total_builtup_bonus, total_corridor_bonus
+        return total_housing_units_reward + total_builtup_bonus + total_corridor_bonus
 
     def calculate_floor_rates(self, floor_idx):
         """Calculate builtup rate and corridor rate for a specific floor."""
@@ -331,7 +322,9 @@ class Building:
 
     def get_reward_for_unit(self, housing_unit):
         if len(housing_unit.cells) > 1:
-            return self.calculate_housing_unit_cuboid_rate_2(housing_unit.cells)
+            # 0.6 building rate icin 50-80 arasindaki random bi degerden geliyor %60 olarak :)
+            cuboid_rate = self.calculate_housing_unit_cuboid_rate_2(housing_unit.cells)
+            return cuboid_rate / ((self.total_cell_count * 0.6) / self.MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT)
         return 0
 
     def get_horizontal_neighbors(self, cell, building_state):
