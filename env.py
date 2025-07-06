@@ -11,6 +11,26 @@ from utils import plt2arr
 
 class BuildingMassingEnv(gym.Env):
 
+    # Unit colors for visualization - blue and purple tones
+    UNIT_COLORS = [
+        (0/255, 0/255, 205/255, 1.0),        # Blue
+        (65/255, 105/255, 225/255, 1.0),     # Royal Blue
+        (123/255, 104/255, 238/255, 1.0),    # Medium Slate Blue
+        (0/255, 191/255, 255/255, 1.0),      # Deep Sky Blue
+        (75/255, 0/255, 130/255, 1.0),       # Indigo
+        (138/255, 43/255, 226/255, 1.0),     # Blue Violet
+        (72/255, 61/255, 139/255, 1.0),      # Dark Slate Blue
+        (106/255, 90/255, 205/255, 1.0),     # Slate Blue
+        (30/255, 144/255, 255/255, 1.0),     # Dodger Blue
+        (100/255, 149/255, 237/255, 1.0),    # Cornflower Blue
+        (147/255, 112/255, 219/255, 1.0),    # Medium Purple
+        (153/255, 50/255, 204/255, 1.0),     # Dark Orchid
+        (186/255, 85/255, 211/255, 1.0),     # Medium Orchid
+        (148/255, 0/255, 211/255, 1.0),      # Dark Violet
+        (25/255, 25/255, 112/255, 1.0),      # Midnight Blue
+        (95/255, 158/255, 160/255, 1.0),     # Cadet Blue
+    ]
+
     def __init__(self, config: Dict[str, Any]):
         super().__init__()
 
@@ -174,6 +194,87 @@ class BuildingMassingEnv(gym.Env):
         normalized_step = self.current_step / self.MAX_STEPS
         return np.concatenate([flat_obs, np.array([normalized_step], dtype=np.float32)])
 
+    def _get_existing_unit_ids(self):
+        """Get a set of unit IDs that actually exist in the building."""
+        existing_units = set()
+        for floor_idx in range(self.NUM_OF_FLOORS):
+            for row_idx in range(self.NUM_OF_ROWS):
+                for col_idx in range(self.NUM_OF_COLUMNS):
+                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
+                    if cell.unit_id is not None:
+                        existing_units.add(cell.unit_id)
+        return existing_units
+
+    def _create_legend_elements(self, visualization_type="3d"):
+        """Create legend elements based on visualization type and existing units."""
+
+        legend_elements = [
+            plt.Rectangle((0,0),1,1, facecolor=(0.5, 0.5, 0.5), label='Core'),
+            plt.Rectangle((0,0),1,1, facecolor=(0.7, 0.78, 0.76), label='Corridor'),
+        ]
+
+        # Only add legend elements for units that actually exist in the building
+        existing_units = self._get_existing_unit_ids()
+        for unit_id in sorted(existing_units):
+            color_index = unit_id % len(self.UNIT_COLORS)
+            color = self.UNIT_COLORS[color_index]
+            legend_elements.append(plt.Rectangle((0,0),1,1, facecolor=color[:3], label=f'Unit {unit_id+1}'))
+
+        return legend_elements
+
+    def _create_reward_text(self):
+        """Create reward text string for display."""
+        if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
+            reward_text_str = "Floor Rewards:\n"
+            for floor_idx, rewards in self.building.building_reward_by_floors.items():
+                rbf = rewards.get('housing_units_reward', 0)
+                br = rewards.get('builtup_rate', 0)
+                cr = rewards.get('corridor_rate', 0)
+                bb = rewards.get('builtup_bonus', 0)
+                cb = rewards.get('corridor_bonus', 0)
+                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
+            return reward_text_str
+        return None
+
+    def _get_plot_title(self, view_type=""):
+        """Generate plot title string."""
+        reward_val = float(f"{self.current_reward:.4f}")
+        cum_reward_val = float(f"{self.cumulative_reward:.4f}")
+        title_prefix = f"{view_type} - " if view_type else ""
+        return f"{title_prefix}Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val}"
+
+    def _setup_3d_plot_elements(self, ax):
+        """Setup 3D plot elements (labels, limits, aspect ratio)."""
+        ax.set_xlabel('Columns')
+        ax.set_ylabel('Rows')
+        ax.set_zlabel('Floors')
+        ax.set_xlim(0, self.NUM_OF_COLUMNS)
+        ax.set_ylim(0, self.NUM_OF_ROWS)
+        ax.set_zlim(0, self.NUM_OF_FLOORS)
+        ax.set_box_aspect([self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, self.NUM_OF_FLOORS])
+
+    def _setup_2d_plot_elements(self, ax):
+        """Setup 2D plot elements (labels, limits, grid)."""
+        ax.set_xlabel('Columns')
+        ax.set_ylabel('Rows')
+        ax.set_xlim(0, self.NUM_OF_COLUMNS)
+        ax.set_ylim(0, self.NUM_OF_ROWS)
+        ax.set_xticks(range(self.NUM_OF_COLUMNS + 1))
+        ax.set_yticks(range(self.NUM_OF_ROWS + 1))
+        ax.grid(True, alpha=0.8, color='#333333', linewidth=0.8)
+
+    def _add_reward_text_to_plot(self, ax):
+        """Add reward text to plot if available."""
+        reward_text = self._create_reward_text()
+        if reward_text:
+            ax.text2D(0.01, 0.99, reward_text, transform=ax.transAxes, fontsize=10,
+                     verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
+
+    def _add_legend_to_plot(self, ax, visualization_type="3d", bbox_anchor=(1.12, 1.02)):
+        """Add legend to plot."""
+        legend_elements = self._create_legend_elements(visualization_type)
+        ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=bbox_anchor, fontsize='small')
+
     def render(self, mode="rgb_array", save_path: Optional[str] = None):
         """Render the 3D environment.
            - 'human' mode: Displays/updates a non-blocking window. Press Space to Pause/Resume simulation.
@@ -188,7 +289,8 @@ class BuildingMassingEnv(gym.Env):
             return True
 
         elif mode == "rgb_array":
-            frame = self._generate_rgb_array()
+            # frame = self._generate_rgb_array()
+            frame = self._generate_2d_top_view_array()
             if save_path:
                 bgr_array = cv2.cvtColor(frame, cv2.COLOR_RGBA2BGR)
                 cv2.imwrite(save_path, bgr_array)
@@ -199,21 +301,28 @@ class BuildingMassingEnv(gym.Env):
         """Create the common visualization data (voxels, colors)."""
         filled = np.zeros((self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, self.NUM_OF_FLOORS), dtype=bool)
         colors_array = np.empty(filled.shape + (4,), dtype=float)
-        unit_colors_list = [
-            (0/255, 0/255, 205/255, 1.0), (65/255, 105/255, 225/255, 1.0),
-            (123/255, 104/255, 238/255, 1.0), (0/255, 191/255, 255/255, 1.0),
-            (75/255, 0/255, 130/255, 1.0), (138/255, 43/255, 226/255, 1.0),
-        ]
+
+        # Initialize colors_array with a default color to avoid undefined values
+        colors_array.fill(0.0)
+        colors_array[:, :, :, 3] = 1.0  # Set alpha to 1.0 for all cells
+
+        processed_cells = 0
+        non_empty_cells = 0
+
         for floor_idx in range(self.NUM_OF_FLOORS):
             for row_idx in range(self.NUM_OF_ROWS):
                 for col_idx in range(self.NUM_OF_COLUMNS):
+                    processed_cells += 1
                     cell = self.building.building_state[floor_idx][row_idx][col_idx]
+
                     if cell.type != EMPTY_TYPE:
+                        non_empty_cells += 1
                         filled[col_idx, row_idx, floor_idx] = True
+
                         if cell.type == BUILTUP_TYPE:
                             if cell.unit_id is not None:
-                                color_index = cell.unit_id % len(unit_colors_list)
-                                colors_array[col_idx, row_idx, floor_idx] = unit_colors_list[color_index]
+                                color_index = cell.unit_id % len(self.UNIT_COLORS)
+                                colors_array[col_idx, row_idx, floor_idx] = self.UNIT_COLORS[color_index]
                             else:
                                 colors_array[col_idx, row_idx, floor_idx] = (0.8, 0.8, 0.8, 1.0)
                         elif cell.type == CORE_TYPE:
@@ -222,39 +331,26 @@ class BuildingMassingEnv(gym.Env):
                             colors_array[col_idx, row_idx, floor_idx] = (0.7, 0.78, 0.76, 1.0)
                     else:
                         filled[col_idx, row_idx, floor_idx] = False
-        return filled, colors_array, unit_colors_list
 
-    def _setup_plot_elements(self, fig, ax, unit_colors):
+        print(f"[DEBUG] Processed {processed_cells} cells, {non_empty_cells} non-empty")
+        print(f"[DEBUG] Filled array shape: {filled.shape}, Colors array shape: {colors_array.shape}")
+        print(f"[DEBUG] Non-empty cells count from filled array: {np.sum(filled)}")
+
+        return filled, colors_array, self.UNIT_COLORS
+
+    def _setup_plot_elements(self, fig, ax):
         """Set up general plot elements (labels, limits, legend, reward text, title, instructions)."""
-        ax.set_xlabel('Columns')
-        ax.set_ylabel('Rows')
-        ax.set_zlabel('Floors')
-        ax.set_xlim(0, self.NUM_OF_COLUMNS)
-        ax.set_ylim(0, self.NUM_OF_ROWS)
-        ax.set_zlim(0, self.NUM_OF_FLOORS)
-        ax.set_box_aspect([self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, self.NUM_OF_FLOORS])
+        # Setup 3D plot elements
+        self._setup_3d_plot_elements(ax)
 
-        if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
-            reward_text_str = "Floor Rewards:\n"
-            for floor_idx, rewards in self.building.building_reward_by_floors.items():
-                rbf, br, cr, bb, cb = rewards.get('housing_units_reward',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
-                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
-            ax.text2D(0.01, 0.99, reward_text_str, transform=ax.transAxes, fontsize=10,
-                     verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
+        # Add reward text
+        self._add_reward_text_to_plot(ax)
 
-        legend_elements = [
-            plt.Rectangle((0,0),1,1, facecolor=(0.8, 0.8, 0.8), label='Builtup'),
-            plt.Rectangle((0,0),1,1, facecolor=(0.5, 0.5, 0.5), label='Core'),
-            plt.Rectangle((0,0),1,1, facecolor=(0.7, 0.78, 0.76), label='Corridor'),
-        ]
-        for i, color in enumerate(unit_colors):
-            legend_elements.append(plt.Rectangle((0,0),1,1, facecolor=color[:3], label=f'Unit {i+1}'))
-        ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=(1.12, 1.02), fontsize='small')
+        # Add legend
+        self._add_legend_to_plot(ax, visualization_type="3d", bbox_anchor=(1.12, 1.02))
 
-        reward_val = float("{0:.4f}".format(self.current_reward))
-        cum_reward_val = float("{0:.4f}".format(self.cumulative_reward))
-        plot_title = f"Ep {self.current_episode} | Step {self.current_step} | R {reward_val} | CumR {cum_reward_val}"
-        ax.set_title(plot_title, fontsize=10)
+        # Set title
+        ax.set_title(self._get_plot_title(), fontsize=10)
 
         if self._human_instruction_text_artist and self._human_instruction_text_artist in fig.texts:
             self._human_instruction_text_artist.remove()
@@ -277,7 +373,7 @@ class BuildingMassingEnv(gym.Env):
 
             # Update instruction text and redraw if figure still exists
             if self._human_fig and plt.fignum_exists(self._human_fig.number) and self._human_ax:
-                self._setup_plot_elements(self._human_fig, self._human_ax, []) # unit_colors not strictly needed if legend doesn't change on pause
+                self._setup_plot_elements(self._human_fig, self._human_ax) # unit_colors not strictly needed if legend doesn't change on pause
                                                                                # but simpler to call for full text refresh.
                                                                                # If legend changes often, pass actual unit_colors.
                 self._human_fig.canvas.draw_idle()
@@ -319,7 +415,7 @@ class BuildingMassingEnv(gym.Env):
 
         filled, colors_array, unit_colors_list = self._create_visualization_data()
         self._human_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
-        self._setup_plot_elements(self._human_fig, self._human_ax, unit_colors_list)
+        self._setup_plot_elements(self._human_fig, self._human_ax)
 
         self._human_fig.canvas.draw_idle()
         plt.pause(0.01) # Short pause to ensure the draw command is processed
@@ -342,33 +438,94 @@ class BuildingMassingEnv(gym.Env):
         temp_fig.subplots_adjust(left=0.05, right=0.9, bottom=0.1, top=0.9)
         temp_ax = temp_fig.add_subplot(111, projection='3d')
 
+        # Create visualization data and render voxels
         filled, colors_array, unit_colors_list = self._create_visualization_data()
         temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
 
-        # Simplified setup for RGB array (no interactive text management needed for temp figure)
-        temp_ax.set_xlabel('Columns')
-        temp_ax.set_ylabel('Rows')
-        temp_ax.set_zlabel('Floors')
-        temp_ax.set_xlim(0, self.NUM_OF_COLUMNS)
-        temp_ax.set_ylim(0, self.NUM_OF_ROWS)
-        temp_ax.set_zlim(0, self.NUM_OF_FLOORS)
-        temp_ax.set_box_aspect([self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, self.NUM_OF_FLOORS])
-        if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
-            reward_text_str = "Floor Rewards:\n"
-            for floor_idx, rewards in self.building.building_reward_by_floors.items():
-                rbf, br, cr, bb, cb = rewards.get('housing_units_reward',0),rewards.get('builtup_rate',0),rewards.get('corridor_rate',0),rewards.get('builtup_bonus',0),rewards.get('corridor_bonus',0)
-                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
-            temp_ax.text2D(0.01, 0.99, reward_text_str, transform=temp_ax.transAxes, fontsize=10,
-                         verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
-        legend_elements = [plt.Rectangle((0,0),1,1,fc=(.8,.8,.8),label='Builtup'), plt.Rectangle((0,0),1,1,fc=(.5,.5,.5),label='Core'), plt.Rectangle((0,0),1,1,fc=(.7,.78,.76),label='Corridor')]
-        for i,color in enumerate(unit_colors_list): legend_elements.append(plt.Rectangle((0,0),1,1,fc=color[:3],label=f'Unit {i+1}'))
-        temp_ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=(1.12, 1.02), fontsize='small')
-        reward_val, cum_reward_val = float(f"{self.current_reward:.4f}"), float(f"{self.cumulative_reward:.4f}")
-        temp_ax.set_title(f"Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val}", fontsize=10)
+        # Setup 3D plot elements
+        self._setup_3d_plot_elements(temp_ax)
+
+        # Add reward text
+        self._add_reward_text_to_plot(temp_ax)
+
+        # Add legend
+        self._add_legend_to_plot(temp_ax, visualization_type="3d", bbox_anchor=(1.12, 1.02))
+
+        # Set title
+        temp_ax.set_title(self._get_plot_title(), fontsize=10)
 
         frame = plt2arr(temp_fig)
         plt.close(temp_fig)
         print("[DEBUG] env.py _generate_rgb_array: Closed temporary figure.")
+        return frame
+
+    def _generate_2d_top_view_array(self):
+        """Creates a 2D top-down view plot offscreen and returns it as a NumPy array."""
+        print("[DEBUG] env.py _generate_2d_top_view_array: Creating temporary figure for 2D top view.")
+        temp_fig = plt.figure(figsize=(10, 8))
+        temp_fig.subplots_adjust(left=0.1, right=0.9, bottom=0.1, top=0.9)
+        temp_ax = temp_fig.add_subplot(111)
+
+        # Create 2D arrays for the top view
+        top_view_data = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS))
+        top_view_colors = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, 4))
+
+        # Define cell type priorities (higher number = higher priority)
+        cell_type_priority = {
+            EMPTY_TYPE: 0,
+            CORE_TYPE: 1,
+            CORRIDOR_TYPE: 2,
+            BUILTUP_TYPE: 3
+        }
+
+        # Color mapping for cell types
+        cell_type_colors = {
+            EMPTY_TYPE: (1.0, 1.0, 1.0, 1.0),  # White for empty
+            CORE_TYPE: (0.5, 0.5, 0.5, 1.0),   # Gray for core
+            CORRIDOR_TYPE: (0.7, 0.78, 0.76, 1.0),  # Light green for corridor
+            BUILTUP_TYPE: (0.8, 0.8, 0.8, 1.0)  # Light gray for builtup
+        }
+
+        # Aggregate data from all floors
+        for row_idx in range(self.NUM_OF_ROWS):
+            for col_idx in range(self.NUM_OF_COLUMNS):
+                highest_priority = -1
+                selected_cell = None
+
+                # Find the cell with highest priority across all floors
+                for floor_idx in range(self.NUM_OF_FLOORS):
+                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
+                    priority = cell_type_priority.get(cell.type, 0)
+
+                    if priority > highest_priority:
+                        highest_priority = priority
+                        selected_cell = cell
+
+                # Set data and color for this position
+                if selected_cell:
+                    top_view_data[row_idx, col_idx] = cell_type_priority.get(selected_cell.type, 0)
+
+                    if selected_cell.type == BUILTUP_TYPE and selected_cell.unit_id is not None:
+                        color_index = selected_cell.unit_id % len(self.UNIT_COLORS)
+                        top_view_colors[row_idx, col_idx] = self.UNIT_COLORS[color_index]
+                    else:
+                        top_view_colors[row_idx, col_idx] = cell_type_colors.get(selected_cell.type, (1.0, 1.0, 1.0, 1.0))
+
+        # Create the 2D plot
+        temp_ax.imshow(top_view_colors, origin='lower', extent=[0, self.NUM_OF_COLUMNS, 0, self.NUM_OF_ROWS])
+
+        # Setup 2D plot elements
+        self._setup_2d_plot_elements(temp_ax)
+
+        # Add legend
+        self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
+
+        # Set title
+        temp_ax.set_title(self._get_plot_title(view_type="2D Top View"), fontsize=10)
+
+        frame = plt2arr(temp_fig)
+        plt.close(temp_fig)
+        print("[DEBUG] env.py _generate_2d_top_view_array: Closed temporary figure.")
         return frame
 
     def close(self):
