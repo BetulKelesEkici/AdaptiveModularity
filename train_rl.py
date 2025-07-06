@@ -402,13 +402,14 @@ def select_model_from_experiment(experiment_path):
         except ValueError:
             logger.warning("Please enter a valid number.")
 
-def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Optional[str] = None) -> None:
+def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Optional[str] = None, model_path: Optional[str] = None) -> None:
     """
     Test a trained model.
 
     Args:
         experiment_path: Path to the experiment directory
         env_config: Configuration for the environment
+        save_path: Path to save test result image
     """
     if env_config is None:
         env_config = DEFAULT_ENV_CONFIG
@@ -423,17 +424,21 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
     #     test_env.norm_reward = False
 
     try:
-        model_path = select_model_from_experiment(experiment_path)
-        if not model_path:
-            logger.warning("No model selected, exiting.")
-            return
+        if model_path:
+            logger.info(f"Loading model from {model_path}")
+            model = PPO.load(model_path)
+        else:
+            model_path = select_model_from_experiment(experiment_path)
+            if not model_path:
+                logger.warning("No model selected, exiting.")
+                return
 
-        if not os.path.exists(model_path):
-            logger.error(f"Model not found at {model_path}")
-            return
+            if not os.path.exists(model_path):
+                logger.error(f"Model not found at {model_path}")
+                return
 
-        logger.info(f"Loading model from {model_path}")
-        model = PPO.load(model_path)
+            logger.info(f"Loading model from {model_path}")
+            model = PPO.load(model_path)
 
         obs, _ = test_env.reset()
         episode_reward = 0
@@ -451,11 +456,8 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
             logger.info(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
 
         if save_path is not None:
-            os.makedirs(save_path, exist_ok=True)
-            i = 1
-            while os.path.exists(f"{save_path}/test_result_{i}.png"):
-                i += 1
-            test_env.render('rgb_array', save_path=f"{save_path}/test_result_{i}.png")
+            test_env.render('rgb_array', save_path=save_path)
+            logger.info(f"Saved test result image to {save_path}")
 
         logger.info(f"Episode finished with total reward: {episode_reward:2f}")
 
@@ -698,8 +700,24 @@ if __name__ == "__main__":
     elif mode == 'test':
         experiment_path = get_experiment_path()
         should_save = get_user_input("Save test result image? (y/n)", "n").lower() == 'y'
-        save_path = experiment_path + "/test_results" if should_save else None
-        test(experiment_path, env_config=env_config, save_path=save_path)
+        if should_save:
+            save_path = experiment_path + "/test_results"
+            num_episodes = get_user_input("How many episodes to run and save?", 1, value_type=int)
+            os.makedirs(save_path, exist_ok=True)
+            timestamp = get_timestamp()
+
+            # Select model once at the beginning
+            model_path = select_model_from_experiment(experiment_path)
+            if not model_path:
+                logger.warning("No model selected, exiting.")
+                exit(1)
+
+            for episode in range(num_episodes):
+                logger.info(f"Starting episode {episode + 1}/{num_episodes}")
+                episode_save_path = f"{save_path}/{timestamp}_episode_{episode + 1}.png"
+                test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path)
+        else:
+            test(experiment_path, env_config=env_config, save_path=None)
 
     elif mode == 'random':
         random_agent(env_config=env_config)
