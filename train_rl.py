@@ -282,7 +282,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
             model = PPO(
                 "MlpPolicy",
                 train_env,
-                 learning_rate=0.000980875371821516,
+                learning_rate=0.000980875371821516,
                 n_steps=2048,
                 batch_size=512,
                 n_epochs=3,
