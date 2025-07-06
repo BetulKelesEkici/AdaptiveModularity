@@ -4,10 +4,9 @@ TODO:
 - Asagidaki modallerin grafik karşılastirmalari + foto
 
 
-
 - tek katli FD core sabit egittimigzden 5 kere cikti kaydet - tepeden foto cek 2d -
---- FD_1x10x10x400_No1PlusForBuiltup_20250706_155109 - mavi sabit core
---- FD_1x10x10x400_No1PlusForBuiltup_RandomCore_20250706_163722 - kirmizi
+--- FD_1x10x10x400_No1PlusForBuiltup_20250706_155109 - mavi sabit core - 42
+--- FD_1x10x10x400_No1PlusForBuiltup_RandomCore_20250706_163722 - kirmizi - 80
 
  -- 5 foto
  -- grafikler -
@@ -18,6 +17,8 @@ TODO:
     -- value_loss
 
 - kirmizi **latest 3M daha devam
+
+*** Kirmizi + Pembe biraz daha train edelim
 
 -- + 5 resim
 -- mavi + kirmizi + kirmizinin yeni hali beraber grafik
