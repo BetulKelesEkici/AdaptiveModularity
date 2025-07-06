@@ -230,34 +230,15 @@ class Building:
     def evaluate_building(self, floor_idx):
 
         floor_housing_units_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
-        # print(floor_housing_units_reward)
 
-        # Calculate builtup rate and corridor rate for the specific floor
-        builtup_rate, corridor_rate = self.calculate_floor_rates(floor_idx)
-
-        # Add bonus rewards based on rate ranges
-        builtup_bonus = 0.0
-        corridor_bonus = 0.0
-
-        if builtup_rate < 50:
-            builtup_bonus = (1 / self.number_of_floors) * (builtup_rate / 50)
-        elif 50 <= builtup_rate <= 80:
-            builtup_bonus = (1 / self.number_of_floors)
-            print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
-
-        if corridor_rate < 10:
-            corridor_bonus = (1 / self.number_of_floors) * (corridor_rate / 10)
-        elif 10 <= corridor_rate <= 20:
-            corridor_bonus = (1 / self.number_of_floors)
-            # print(f"Corridor rate {corridor_rate}% is within optimal range [10-20]. Adding bonus: {corridor_bonus}")
-
+        builtup_bonus, corridor_bonus, builtup_rate, corridor_rate = self.calculate_builtup_and_corridor_rates(floor_idx)
 
         self.building_reward_by_floors[floor_idx] = {
             "housing_units_reward": floor_housing_units_reward,
             "builtup_rate": builtup_rate,
             "corridor_rate": corridor_rate,
             "builtup_bonus": builtup_bonus,
-            "corridor_bonus": corridor_bonus
+            "corridor_bonus": corridor_bonus,
         }
 
 
@@ -284,6 +265,28 @@ class Building:
             total_corridor_bonus += floor_data["corridor_bonus"]
 
         return total_housing_units_reward + total_builtup_bonus + total_corridor_bonus
+
+    def calculate_builtup_and_corridor_rates(self, floor_idx):
+        # Calculate builtup rate and corridor rate for the specific floor
+        builtup_rate, corridor_rate = self.calculate_floor_rates(floor_idx)
+
+        # Add bonus rewards based on rate ranges
+        builtup_bonus = 0.0
+        corridor_bonus = 0.0
+
+        if builtup_rate <= 50:
+            builtup_bonus = (1 / self.number_of_floors) * (builtup_rate / 50)
+        elif 50 < builtup_rate <= 80:
+            builtup_bonus = (1 / self.number_of_floors) + ((1 / self.number_of_floors) * ((builtup_rate - 50) / 30) )
+            print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
+
+        if corridor_rate < 10:
+            corridor_bonus = (1 / self.number_of_floors) * (corridor_rate / 10)
+        elif 10 <= corridor_rate <= 20:
+            corridor_bonus = (1 / self.number_of_floors)
+            # print(f"Corridor rate {corridor_rate}% is within optimal range [10-20]. Adding bonus: {corridor_bonus}")
+
+        return builtup_bonus, corridor_bonus, builtup_rate, corridor_rate
 
     def calculate_floor_rates(self, floor_idx):
         """Calculate builtup rate and corridor rate for a specific floor."""
