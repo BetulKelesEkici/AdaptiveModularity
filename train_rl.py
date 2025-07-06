@@ -451,7 +451,11 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
             logger.info(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
 
         if save_path is not None:
-            test_env.render('rgb_array', save_path=f"{save_path}.png")
+            os.makedirs(save_path, exist_ok=True)
+            i = 1
+            while os.path.exists(f"{save_path}/test_result_{i}.png"):
+                i += 1
+            test_env.render('rgb_array', save_path=f"{save_path}/test_result_{i}.png")
 
         logger.info(f"Episode finished with total reward: {episode_reward:2f}")
 
@@ -693,7 +697,9 @@ if __name__ == "__main__":
 
     elif mode == 'test':
         experiment_path = get_experiment_path()
-        test(experiment_path, env_config=env_config)
+        should_save = get_user_input("Save test result image? (y/n)", "n").lower() == 'y'
+        save_path = experiment_path + "/test_results" if should_save else None
+        test(experiment_path, env_config=env_config, save_path=save_path)
 
     elif mode == 'random':
         random_agent(env_config=env_config)
