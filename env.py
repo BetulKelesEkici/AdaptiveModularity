@@ -225,23 +225,23 @@ class BuildingMassingEnv(gym.Env):
     def _create_reward_text(self):
         """Create reward text string for display."""
         if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
-            reward_text_str = "Floor Rewards:\n"
+            # reward_text_str = "Floor Rewards:\n"
+            reward_text_str = "\n"
             for floor_idx, rewards in self.building.building_reward_by_floors.items():
                 rbf = rewards.get('housing_units_reward', 0)
                 br = rewards.get('builtup_rate', 0)
                 cr = rewards.get('corridor_rate', 0)
                 bb = rewards.get('builtup_bonus', 0)
                 cb = rewards.get('corridor_bonus', 0)
-                reward_text_str += f"F{floor_idx}: R: {rbf:.4f} | B: {br:.0f}% -> {bb:.4f} | C: {cr:.0f}% -> {cb:.4f}\n"
+                reward_text_str += f"Floor {floor_idx} - HU: {rbf:.4f} | Builtup: {br:.0f}% -> {bb:.4f} | Corridor: {cr:.0f}% -> {cb:.4f}\n"
             return reward_text_str
         return None
 
-    def _get_plot_title(self, view_type=""):
+    def _get_plot_title(self):
         """Generate plot title string."""
         reward_val = float(f"{self.current_reward:.4f}")
         cum_reward_val = float(f"{self.cumulative_reward:.4f}")
-        title_prefix = f"{view_type} - " if view_type else ""
-        return f"{title_prefix}Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val}"
+        return f"Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val} \n {self._create_reward_text()}"
 
     def _setup_3d_plot_elements(self, ax):
         """Setup 3D plot elements (labels, limits, aspect ratio)."""
@@ -521,7 +521,7 @@ class BuildingMassingEnv(gym.Env):
         self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
 
         # Set title
-        temp_ax.set_title(self._get_plot_title(view_type="2D Top View"), fontsize=10)
+        temp_ax.set_title(self._get_plot_title(), fontsize=10)
 
         frame = plt2arr(temp_fig)
         plt.close(temp_fig)
