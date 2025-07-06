@@ -281,7 +281,7 @@ class Building:
         if builtup_rate <= 50:
             builtup_bonus = (1 / self.number_of_floors) * (builtup_rate / 50)
         elif 50 < builtup_rate <= 80:
-            builtup_bonus = (1 / self.number_of_floors) + ((1 / self.number_of_floors) * ((builtup_rate - 50) / 30) )
+            builtup_bonus = (1 / self.number_of_floors) # + ((1 / self.number_of_floors) * ((builtup_rate - 50) / 30) )
             print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
 
         if corridor_rate < 10:
