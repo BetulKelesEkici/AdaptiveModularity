@@ -110,13 +110,13 @@ class BuildingMassingEnv(gym.Env):
             # Update current building performance with total reward
             self.current_building_performance = total_reward
 
-            if terminated_on_action:
-                # print("terminated_on_action")
-                # reward = -2 * (self.current_step / self.MAX_STEPS)
-                reward = -2
-                terminated = True
-            else:
-                reward += self.current_building_performance - self.previous_building_performance
+            # if terminated_on_action:
+            #     # print("terminated_on_action")
+            #     # reward = -2 * (self.current_step / self.MAX_STEPS)
+            #     reward = -2
+            #     terminated = True
+            # else:
+            reward += self.current_building_performance - self.previous_building_performance
 
                 # print(f"================================================")
                 # print(f"housing_units_reward: {total_housing_units_reward}")
