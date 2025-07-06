@@ -45,6 +45,9 @@ class Building:
         rand_row_start = random.randint(0, self.number_of_rows - 2)
         rand_col_start = random.randint(0, self.number_of_columns - 2)
 
+        # rand_row_start = 4
+        # rand_col_start = 4
+
         core_cell_coordinates = [
             (rand_row_start, rand_col_start),
             (rand_row_start, rand_col_start + 1),
@@ -312,11 +315,11 @@ class Building:
         for housing_unit in current_floor_housing_units:
             floor_reward += self.get_reward_for_unit(housing_unit)
 
-            if len(housing_unit.cells) == 1:
-                horizontal_neighbors = self.get_horizontal_neighbors(housing_unit.cells[0], self.building_state)
-                # Optimized check for no empty horizontal neighbors
-                if not any(neighbor.type == EMPTY_TYPE for neighbor in horizontal_neighbors):
-                    terminated = True
+            # if len(housing_unit.cells) == 1:
+            #     horizontal_neighbors = self.get_horizontal_neighbors(housing_unit.cells[0], self.building_state)
+            #     # Optimized check for no empty horizontal neighbors
+            #     if not any(neighbor.type == EMPTY_TYPE for neighbor in horizontal_neighbors):
+            #         terminated = True
 
         return floor_reward, terminated
 
