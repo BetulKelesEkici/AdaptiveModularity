@@ -1,11 +1,11 @@
 Parameter Importance Scores:
-learning_rate: 0.3566
-clip_range: 0.1607
-vf_coef: 0.0891
-gamma: 0.0761
-gae_lambda: 0.0682
-activation_fn: 0.0666
-batch_size: 0.0583
-n_epochs: 0.0543
-ent_coef: 0.0463
-n_steps: 0.0239
+n_steps: 0.3353
+gamma: 0.2311
+learning_rate: 0.1895
+gae_lambda: 0.0946
+ent_coef: 0.0725
+vf_coef: 0.0317
+batch_size: 0.0229
+n_epochs: 0.0087
+clip_range: 0.0078
+activation_fn: 0.0059
