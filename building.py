@@ -45,12 +45,15 @@ class Building:
         # rand_row_start = random.randint(0, self.number_of_rows - 2)
         # rand_col_start = random.randint(0, self.number_of_columns - 2)
 
-        # rand_row_start = random.randint(2, self.number_of_rows - 4)
-        # rand_col_start = random.randint(2, self.number_of_columns - 4)
+        rand_row_start = random.randint(2, self.number_of_rows - 4)
+        rand_col_start = random.randint(2, self.number_of_columns - 4)
 
 
-        rand_row_start = 4
-        rand_col_start = 4
+        # rand_row_start = 4
+        # rand_col_start = 4
+        # #
+        # rand_row_start = 2
+        # rand_col_start = 2
 
         core_cell_coordinates = [
             (rand_row_start, rand_col_start),

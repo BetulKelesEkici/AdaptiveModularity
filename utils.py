@@ -1,5 +1,6 @@
 import numpy as np
 import os
+import datetime
 
 def plt2arr(fig):
     fig.canvas.draw()
@@ -21,8 +22,19 @@ def get_experiment_path(experiments_dir = "./logs"):
         print("No experiments found in the '" + experiments_dir + "' directory.")
         exit(1)
 
-    print("Available experiments:")
-    for i, experiment in enumerate(experiments):
+    # Create list of tuples (experiment_name, creation_time, full_path)
+    experiments_with_time = []
+    for experiment in experiments:
+        experiment_path = os.path.join(experiments_dir, experiment)
+        if os.path.isdir(experiment_path):
+            creation_time = os.path.getctime(experiment_path)
+            experiments_with_time.append((experiment, creation_time, experiment_path))
+
+    # Sort by creation time (oldest first, newest last)
+    experiments_with_time.sort(key=lambda x: x[1])
+
+    print("Available experiments (sorted by creation date):")
+    for i, (experiment, creation_time, _) in enumerate(experiments_with_time):
         print(f"{i+1}. {experiment}")
 
     # Let user choose which experiment to evaluate
@@ -31,11 +43,11 @@ def get_experiment_path(experiments_dir = "./logs"):
             choice = int(input("\nEnter the number of the experiment to evaluate (or 0 to exit): "))
             if choice == 0:
                 exit(0)
-            if 1 <= choice <= len(experiments):
+            if 1 <= choice <= len(experiments_with_time):
                 break
             print("Invalid choice. Please try again.")
         except ValueError:
             print("Please enter a valid number.")
 
-    experiment_path = os.path.join(experiments_dir, experiments[choice-1])
+    experiment_path = experiments_with_time[choice-1][2]  # Get the full path
     return experiment_path

@@ -37,7 +37,7 @@ def objective(trial, n_envs=1):
         "NUM_OF_FLOORS": 8,
         "NUM_OF_ROWS": 10,
         "NUM_OF_COLUMNS": 10,
-        "MAX_STEPS": 2400,
+        "MAX_STEPS": 1600,
     }
 
     policy_kwargs = dict(activation_fn=activation_fn)
@@ -52,7 +52,7 @@ def objective(trial, n_envs=1):
         # Create evaluation callback
         eval_callback = EvalCallback(
             eval_env,
-            best_model_save_path=f"{models_dir}/ppo_optimization_v7_full_delta_noTermination1Cell_8x10x10x2400_{trial.number}",
+            best_model_save_path=f"{models_dir}/TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_{trial.number}",
             log_path=logs_dir,
             eval_freq=5000,
             deterministic=False,
@@ -81,7 +81,7 @@ def objective(trial, n_envs=1):
             total_timesteps=1_250_000,  # Reduced timesteps for faster optimization
             callback=eval_callback,
             progress_bar=True,
-            tb_log_name=f"ppo_optimization_v7_full_delta_noTermination1Cell_8x10x10x2400_{trial.number}"
+            tb_log_name=f"TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_{trial.number}"
         )
 
         # Get the mean reward from the last evaluation
@@ -138,7 +138,7 @@ def optimize_hyperparameters(n_trials=50):
     print(f"Each trial will use {n_envs_per_trial} parallel environments.")
 
     study = optuna.create_study(
-        study_name="ppo_optimization_v7_full_delta_noTermination1Cell_8x10x10x2400_",
+        study_name="TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_",
         direction="maximize",
         storage="sqlite:///hyperparameter_optimization.db",
         load_if_exists=True
