@@ -71,7 +71,7 @@ def create_log_structure(experiment_name, continue_training=False, log_dir=None)
             json.dump(metadata, f, indent=2)
     else:
         # Create a new experiment with timestamp
-        experiment_dir = f"{experiment_name}_{timestamp}"
+        experiment_dir = f"{timestamp}-{experiment_name}"
         base_dir = os.path.join("./logs", experiment_dir)
         run_dir = os.path.join(base_dir, "run_initial")
 
