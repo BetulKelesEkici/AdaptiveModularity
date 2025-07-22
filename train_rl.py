@@ -402,7 +402,7 @@ def select_model_from_experiment(experiment_path):
         except ValueError:
             logger.warning("Please enter a valid number.")
 
-def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Optional[str] = None, model_path: Optional[str] = None) -> None:
+def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Optional[str] = None, model_path: Optional[str] = None, angle: str = 'isometric') -> None:
     """
     Test a trained model.
 
@@ -410,6 +410,7 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
         experiment_path: Path to the experiment directory
         env_config: Configuration for the environment
         save_path: Path to save test result image
+        angle: Angle for rendering ('isometric' or 'topView')
     """
     if env_config is None:
         env_config = DEFAULT_ENV_CONFIG
@@ -456,7 +457,7 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
             logger.info(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
 
         if save_path is not None:
-            test_env.render('rgb_array', save_path=save_path)
+            test_env.render('rgb_array', save_path=save_path, angle=angle)
             logger.info(f"Saved test result image to {save_path}")
 
         logger.info(f"Episode finished with total reward: {episode_reward:2f}")
@@ -706,6 +707,18 @@ if __name__ == "__main__":
         should_save = get_user_input("Save test result image? (y/n)", "n").lower() == 'y'
         if should_save:
             save_path = experiment_path + "/test_results"
+
+                        # Ask for angle before num_episodes
+            angle_options = ['i', 't']
+            angle_input = get_user_input("Select angle for rendering (isometric (i) / topView (t))", "i", options=angle_options)
+
+            # Map shortcuts to full names
+            angle_mapping = {
+                'i': 'isometric',
+                't': 'topView'
+            }
+            angle = angle_mapping[angle_input]
+
             num_episodes = get_user_input("How many episodes to run and save?", 1, value_type=int)
             os.makedirs(save_path, exist_ok=True)
             timestamp = get_timestamp()
@@ -719,7 +732,7 @@ if __name__ == "__main__":
             for episode in range(num_episodes):
                 logger.info(f"Starting episode {episode + 1}/{num_episodes}")
                 episode_save_path = f"{save_path}/{timestamp}_episode_{episode + 1}.png"
-                test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path)
+                test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path, angle=angle)
         else:
             test(experiment_path, env_config=env_config, save_path=None)
 
