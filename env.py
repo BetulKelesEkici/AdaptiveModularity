@@ -210,7 +210,7 @@ class BuildingMassingEnv(gym.Env):
 
         legend_elements = [
             plt.Rectangle((0,0),1,1, facecolor=(0.5, 0.5, 0.5), label='Core'),
-            plt.Rectangle((0,0),1,1, facecolor=(0.7, 0.78, 0.76), label='Corridor'),
+            plt.Rectangle((0,0),1,1, facecolor=(0.7, 0.78, 0.76), label='Hall'), # corridor will be renamed as hall
         ]
 
         # Only add legend elements for units that actually exist in the building
@@ -241,7 +241,7 @@ class BuildingMassingEnv(gym.Env):
         """Generate plot title string."""
         reward_val = float(f"{self.current_reward:.4f}")
         cum_reward_val = float(f"{self.cumulative_reward:.4f}")
-        return f"Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val} \n {self._create_reward_text()}"
+        return f"Ep {self.current_episode} | St {self.current_step} | R {reward_val} | CumR {cum_reward_val}"
 
     def _setup_3d_plot_elements(self, ax):
         """Setup 3D plot elements (labels, limits, aspect ratio)."""
@@ -606,7 +606,7 @@ class BuildingMassingEnv(gym.Env):
         self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
 
         # Set title with floor number
-        temp_ax.set_title(f"{self._get_plot_title()} - Floor {floor_idx}", fontsize=10)
+        temp_ax.set_title(f"Floor {floor_idx}\n{self._get_plot_title()}", fontsize=10)
 
         frame = plt2arr(temp_fig)
         plt.close(temp_fig)
