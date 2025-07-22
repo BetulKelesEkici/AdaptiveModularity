@@ -282,16 +282,16 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
             model = PPO(
                 "MlpPolicy",
                 train_env,
-                # learning_rate=0.0004859754160948525,
+                # learning_rate=0.0001944885765146919,
                 # n_steps=2048,
-                # batch_size=512,
-                # n_epochs=4,
-                # gamma=0.9375970378724945,
-                # gae_lambda=0.9021183460861363,
-                # clip_range=0.154069292645324,
-                # vf_coef=0.5783433035121541,
-                # ent_coef=0.004327837476815884,
-                # policy_kwargs=dict(activation_fn=torch.nn.Tanh),
+                # batch_size=64,
+                # n_epochs=7,
+                # gamma=0.9319124936358779,
+                # gae_lambda=0.9297532043940351,
+                # clip_range=0.3777866340272053,
+                # vf_coef=0.4508595022094132,
+                # ent_coef=0.0005935894798099321,
+                # policy_kwargs=dict(activation_fn=torch.nn.Tanh, net_arch=[64, 64]),
                 verbose=0,
                 tensorboard_log=log_paths['logs_dir']
             )
@@ -489,10 +489,14 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
             obs, reward, terminated, truncated, _ = test_env.step(action)
             episode_reward += reward
 
-            test_env.render('human')
+            # test_env.render('human')
+
             # time.sleep(0.001)
             logger.info(f"Step reward: {reward:.4f} \t| Episode reward: {episode_reward:.4f}")
             # input("Press Enter to continue...")
+
+        test_env.render('rgb_array', save_path='random_' + get_timestamp() + '.png')
+
 
         logger.info(f"Episode finished with total reward: {episode_reward:.1f}")
 
