@@ -257,8 +257,8 @@ class BuildingMassingEnv(gym.Env):
         """Add reward text to plot if available."""
         reward_text = self._create_reward_text()
         if reward_text:
-            ax.text2D(0.01, 0.99, reward_text, transform=ax.transAxes, fontsize=10,
-                     verticalalignment='top', bbox=dict(boxstyle="round,pad=0.2", facecolor="lightgray", alpha=0.7))
+            ax.text2D(0.70, 0, reward_text, transform=ax.transAxes, fontsize='small',
+                     verticalalignment='bottom', horizontalalignment='left', bbox=dict(boxstyle="round,pad=0.1", facecolor="white", alpha=0.7))
 
     def _add_legend_to_plot(self, ax, visualization_type="3d", bbox_anchor=(1.12, 1.02)):
         """Add legend to plot."""
@@ -335,7 +335,7 @@ class BuildingMassingEnv(gym.Env):
         print(f"[DEBUG] Filled array shape: {filled.shape}, Colors array shape: {colors_array.shape}")
         print(f"[DEBUG] Non-empty cells count from filled array: {np.sum(filled)}")
 
-        return filled, colors_array, self.UNIT_COLORS
+        return filled, colors_array
 
     def _create_exploded_visualization_data(self):
         """Create exploded visualization data with vertical spacing between floors."""
@@ -480,7 +480,7 @@ class BuildingMassingEnv(gym.Env):
             print("[DEBUG] env.py _display_interactive_screen: Reusing existing figure, clearing axes.")
             self._human_ax.clear()
 
-        filled, colors_array, unit_colors_list = self._create_visualization_data()
+        filled, colors_array = self._create_visualization_data()
         self._human_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
         self._setup_plot_elements(self._human_fig, self._human_ax)
 
@@ -507,7 +507,7 @@ class BuildingMassingEnv(gym.Env):
 
         # Create exploded visualization data
         filled, colors_array = self._create_exploded_visualization_data()
-        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
+        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=1)
 
         # Setup 3D plot elements for exploded view
         self._setup_exploded_3d_plot_elements(temp_ax)
@@ -535,8 +535,8 @@ class BuildingMassingEnv(gym.Env):
         temp_ax = temp_fig.add_subplot(111, projection='3d')
 
         # Create visualization data and render voxels
-        filled, colors_array, unit_colors_list = self._create_visualization_data()
-        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
+        filled, colors_array = self._create_visualization_data()
+        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.9)
 
         # Setup 3D plot elements
         self._setup_3d_plot_elements(temp_ax)

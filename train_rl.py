@@ -496,7 +496,7 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
             logger.info(f"Step reward: {reward:.4f} \t| Episode reward: {episode_reward:.4f}")
             # input("Press Enter to continue...")
 
-        test_env.render('rgb_array', save_path='random_' + get_timestamp() + '.png')
+        test_env.render('rgb_array', save_path='random_' + get_timestamp() + '.png', angle='topView')
 
 
         logger.info(f"Episode finished with total reward: {episode_reward:.1f}")
