@@ -194,16 +194,6 @@ class BuildingMassingEnv(gym.Env):
         normalized_step = self.current_step / self.MAX_STEPS
         return np.concatenate([flat_obs, np.array([normalized_step], dtype=np.float32)])
 
-    def _get_existing_unit_ids(self):
-        """Get a set of unit IDs that actually exist in the building."""
-        existing_units = set()
-        for floor_idx in range(self.NUM_OF_FLOORS):
-            for row_idx in range(self.NUM_OF_ROWS):
-                for col_idx in range(self.NUM_OF_COLUMNS):
-                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
-                    if cell.unit_id is not None:
-                        existing_units.add(cell.unit_id)
-        return existing_units
 
     def _create_legend_elements(self, visualization_type="3d"):
         """Create legend elements based on visualization type and existing units."""
@@ -213,12 +203,12 @@ class BuildingMassingEnv(gym.Env):
             plt.Rectangle((0,0),1,1, facecolor=(0.7, 0.78, 0.76), label='Hall'), # corridor will be renamed as hall
         ]
 
-        # Only add legend elements for units that actually exist in the building
-        existing_units = self._get_existing_unit_ids()
-        for unit_id in sorted(existing_units):
-            color_index = unit_id % len(self.UNIT_COLORS)
-            color = self.UNIT_COLORS[color_index]
-            legend_elements.append(plt.Rectangle((0,0),1,1, facecolor=color[:3], label=f'Unit {unit_id+1}'))
+        # Add a single "Units" element with gradient color from all UNIT_COLORS
+        # Create gradient color by averaging all UNIT_COLORS
+        all_unit_colors = [color[:3] for color in self.UNIT_COLORS]  # RGB only
+        gradient_color = tuple(np.mean([color[i] for color in all_unit_colors]) for i in range(3))
+
+        legend_elements.append(plt.Rectangle((0,0),1,1, facecolor=gradient_color, label='Units'))
 
         return legend_elements
 
