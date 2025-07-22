@@ -605,6 +605,9 @@ class BuildingMassingEnv(gym.Env):
 
         print(f"[DEBUG] env.py _save_individual_floor_images: Saving {self.NUM_OF_FLOORS} floor images to folder.")
 
+        # Store floor frames for collage creation
+        floor_frames = []
+
         for floor_idx in range(self.NUM_OF_FLOORS):
             # Generate floor-specific filename inside the folder
             floor_filename = f"floor_{floor_idx}{extension}"
@@ -612,11 +615,22 @@ class BuildingMassingEnv(gym.Env):
 
             # Generate the frame for this floor
             floor_frame = self._generate_single_floor_view(floor_idx)
+            floor_frames.append(floor_frame)  # Store for collage
 
             # Save the floor image
             bgr_array = cv2.cvtColor(floor_frame, cv2.COLOR_RGBA2BGR)
             cv2.imwrite(floor_save_path, bgr_array)
             print(f"[DEBUG] env.py _save_individual_floor_images: Saved floor {floor_idx} to {floor_save_path}")
+
+        # Create and save collage of all floors
+        collage_filename = f"floors_collage{extension}"
+        collage_save_path = os.path.join(folder_name, collage_filename)
+        collage_frame = self._create_floors_collage(floor_frames)
+
+        # Save the collage image
+        collage_bgr_array = cv2.cvtColor(collage_frame, cv2.COLOR_RGBA2BGR)
+        cv2.imwrite(collage_save_path, collage_bgr_array)
+        print(f"[DEBUG] env.py _save_individual_floor_images: Saved floors collage to {collage_save_path}")
 
         # Also save the isometric view in the same folder
         isometric_filename = f"isometric{extension}"
@@ -630,7 +644,45 @@ class BuildingMassingEnv(gym.Env):
         cv2.imwrite(isometric_save_path, isometric_bgr_array)
         print(f"[DEBUG] env.py _save_individual_floor_images: Saved isometric view to {isometric_save_path}")
 
-        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images and isometric view to {folder_name}.")
+        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images, collage, and isometric view to {folder_name}.")
+
+    def _create_floors_collage(self, floor_frames):
+        """Create a collage of all floor images arranged in a grid."""
+        import math
+
+        num_floors = len(floor_frames)
+        if num_floors == 0:
+            return np.zeros((100, 100, 4), dtype=np.uint8)
+
+        # Calculate grid dimensions - try to make it as square as possible
+        cols = int(math.ceil(math.sqrt(num_floors)))
+        rows = int(math.ceil(num_floors / cols))
+
+        print(f"[DEBUG] env.py _create_floors_collage: Creating {rows}x{cols} grid for {num_floors} floors.")
+
+        # Get dimensions of individual floor images
+        sample_frame = floor_frames[0]
+        floor_height, floor_width = sample_frame.shape[:2]
+
+        # Create the collage canvas
+        collage_height = rows * floor_height
+        collage_width = cols * floor_width
+        collage = np.ones((collage_height, collage_width, 4), dtype=np.uint8) * 255  # White background
+
+        # Place each floor image in the grid
+        for idx, floor_frame in enumerate(floor_frames):
+            row = idx // cols
+            col = idx % cols
+
+            y_start = row * floor_height
+            y_end = y_start + floor_height
+            x_start = col * floor_width
+            x_end = x_start + floor_width
+
+            collage[y_start:y_end, x_start:x_end] = floor_frame
+
+        print(f"[DEBUG] env.py _create_floors_collage: Created collage of size {collage_height}x{collage_width}.")
+        return collage
 
     def close(self):
         """Close any open Matplotlib figures and OpenCV windows."""
