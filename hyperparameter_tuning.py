@@ -20,27 +20,36 @@ def objective(trial, n_envs=1):
 
     # Define the hyperparameter search space
     learning_rate = trial.suggest_float("learning_rate", 1e-5, 1e-3, log=True)
-    n_steps = trial.suggest_categorical("n_steps", [1024, 2048, 4096, 8192])
+    n_steps = trial.suggest_categorical("n_steps", [128, 256, 512, 1024, 2048, 4096, 8192])
     batch_size = trial.suggest_categorical("batch_size", [64, 128, 256, 512])
     n_epochs = trial.suggest_int("n_epochs", 3, 10)
-    gamma = trial.suggest_float("gamma", 0.9, 0.9999)
+    gamma = trial.suggest_float("gamma", 0.93, 0.9999)
     gae_lambda = trial.suggest_float("gae_lambda", 0.9, 0.999)
     clip_range = trial.suggest_float("clip_range", 0.1, 0.4)
-    vf_coef = trial.suggest_float("vf_coef", 0.4, 0.6)
-    ent_coef = trial.suggest_float("ent_coef", 0.0, 0.01)
-    activation_fn_name = trial.suggest_categorical("activation_fn", ["tanh", "relu"])
+    vf_coef = trial.suggest_float("vf_coef", 0.1, 1.0)
+    ent_coef = trial.suggest_float("ent_coef", 1e-5, 0.01, log=True)
 
+    # Suggest activation function
+    activation_fn_name = trial.suggest_categorical("activation_fn", ["tanh", "relu"])
     activation_fn = {"tanh": nn.Tanh, "relu": nn.ReLU}[activation_fn_name]
+
+    # Suggest network architecture
+    net_arch = trial.suggest_categorical("net_arch", ["64,64", "128,128", "256,256"])
+    net_arch = [int(x) for x in net_arch.split(",")]
+
+    # Combine both into policy_kwargs
+    policy_kwargs = dict(
+        activation_fn=activation_fn,
+        net_arch=net_arch
+    )
 
     # Environment configuration
     DEFAULT_ENV_CONFIG = {
         "NUM_OF_FLOORS": 8,
         "NUM_OF_ROWS": 10,
         "NUM_OF_COLUMNS": 10,
-        "MAX_STEPS": 1600,
+        "MAX_STEPS": 2400,
     }
-
-    policy_kwargs = dict(activation_fn=activation_fn)
 
     env = None
     eval_env = None
@@ -52,9 +61,9 @@ def objective(trial, n_envs=1):
         # Create evaluation callback
         eval_callback = EvalCallback(
             eval_env,
-            best_model_save_path=f"{models_dir}/TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_{trial.number}",
-            log_path=logs_dir,
-            eval_freq=5000,
+            best_model_save_path=f"{logs_dir + '/tuning'}/8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--{trial.number}",
+            log_path=logs_dir + '/tuning/',
+            eval_freq=10000,
             deterministic=False,
             render=False
         )
@@ -78,10 +87,10 @@ def objective(trial, n_envs=1):
         )
         # Train the model
         model.learn(
-            total_timesteps=1_250_000,  # Reduced timesteps for faster optimization
+            total_timesteps=1_500_000,  # Reduced timesteps for faster optimization
             callback=eval_callback,
             progress_bar=True,
-            tb_log_name=f"TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_{trial.number}"
+            tb_log_name=f"8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--{trial.number}"
         )
 
         # Get the mean reward from the last evaluation
@@ -138,7 +147,7 @@ def optimize_hyperparameters(n_trials=50):
     print(f"Each trial will use {n_envs_per_trial} parallel environments.")
 
     study = optuna.create_study(
-        study_name="TUNING_v7_FD_8x10x10x1600_No1Plus_SemiRandomCore_",
+        study_name="8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--",
         direction="maximize",
         storage="sqlite:///hyperparameter_optimization.db",
         load_if_exists=True
