@@ -300,9 +300,7 @@ class BuildingMassingEnv(gym.Env):
                 # For topView, save individual floor images if save_path is provided
                 if save_path:
                     self._save_individual_floor_images(save_path)
-                # Still return the aggregated view for compatibility
-                frame = self._generate_2d_top_view_array()
-                return frame
+                return None
             else:
                 raise ValueError(f"Invalid angle: {angle}. Must be 'isometric' or 'topView'.")
 
@@ -348,6 +346,74 @@ class BuildingMassingEnv(gym.Env):
         print(f"[DEBUG] Non-empty cells count from filled array: {np.sum(filled)}")
 
         return filled, colors_array, self.UNIT_COLORS
+
+    def _create_exploded_visualization_data(self):
+        """Create exploded visualization data with vertical spacing between floors."""
+        # Explosion parameters - vertical gap between floors (increased for maximum visibility)
+        floor_gap = 6  # Number of empty layers between floors - increased from 4 to 8
+        exploded_floors = self.NUM_OF_FLOORS + (self.NUM_OF_FLOORS - 1) * floor_gap
+
+        # Create arrays with expanded Z dimension for explosion effect
+        filled = np.zeros((self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, exploded_floors), dtype=bool)
+        colors_array = np.empty(filled.shape + (4,), dtype=float)
+
+        # Initialize colors_array
+        colors_array.fill(0.0)
+        colors_array[:, :, :, 3] = 1.0  # Set alpha to 1.0
+
+        processed_cells = 0
+        non_empty_cells = 0
+
+        print(f"[DEBUG] Creating exploded view with {exploded_floors} Z layers for {self.NUM_OF_FLOORS} floors")
+
+        for original_floor_idx in range(self.NUM_OF_FLOORS):
+            # Calculate the exploded Z position for this floor
+            exploded_floor_idx = original_floor_idx * (1 + floor_gap)
+
+            for row_idx in range(self.NUM_OF_ROWS):
+                for col_idx in range(self.NUM_OF_COLUMNS):
+                    processed_cells += 1
+                    cell = self.building.building_state[original_floor_idx][row_idx][col_idx]
+
+                    if cell.type != EMPTY_TYPE:
+                        non_empty_cells += 1
+                        filled[col_idx, row_idx, exploded_floor_idx] = True
+
+                        if cell.type == BUILTUP_TYPE:
+                            if cell.unit_id is not None:
+                                color_index = cell.unit_id % len(self.UNIT_COLORS)
+                                colors_array[col_idx, row_idx, exploded_floor_idx] = self.UNIT_COLORS[color_index]
+                            else:
+                                colors_array[col_idx, row_idx, exploded_floor_idx] = (0.8, 0.8, 0.8, 1.0)
+                        elif cell.type == CORE_TYPE:
+                            colors_array[col_idx, row_idx, exploded_floor_idx] = (0.5, 0.5, 0.5, 1.0)
+                        elif cell.type == CORRIDOR_TYPE:
+                            colors_array[col_idx, row_idx, exploded_floor_idx] = (0.7, 0.78, 0.76, 1.0)
+                    else:
+                        filled[col_idx, row_idx, exploded_floor_idx] = False
+
+        print(f"[DEBUG] Exploded view: Processed {processed_cells} cells, {non_empty_cells} non-empty")
+        print(f"[DEBUG] Exploded filled array shape: {filled.shape}")
+        return filled, colors_array
+
+    def _setup_exploded_3d_plot_elements(self, ax):
+        """Setup 3D plot elements for exploded view with adjusted Z limits."""
+        ax.set_xlabel('Columns')
+        ax.set_ylabel('Rows')
+        ax.set_zlabel('Floors (Exploded)')
+        ax.set_xlim(0, self.NUM_OF_COLUMNS)
+        ax.set_ylim(0, self.NUM_OF_ROWS)
+
+        # Calculate exploded Z dimension (match the increased gap)
+        floor_gap = 6  # Updated to match the increased gap
+        exploded_floors = self.NUM_OF_FLOORS + (self.NUM_OF_FLOORS - 1) * floor_gap
+        ax.set_zlim(0, exploded_floors)
+
+        # Adjust aspect ratio for maximum exploded view visibility
+        ax.set_box_aspect([self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, exploded_floors * 0.3])
+
+        # Set optimal view angle for maximum floor plan visibility - very low elevation, angled view
+        ax.view_init(elev=15, azim=45)
 
     def _setup_plot_elements(self, fig, ax):
         """Set up general plot elements (labels, limits, legend, reward text, title, instructions)."""
@@ -442,6 +508,35 @@ class BuildingMassingEnv(gym.Env):
             self._human_fig.canvas.flush_events() # Process GUI events (like space key)
             plt.pause(0.1) # Yield control, keep GUI alive
 
+    def _generate_exploded_rgb_array(self):
+        """Creates an exploded isometric view plot offscreen and returns it as a NumPy array."""
+        print("[DEBUG] env.py _generate_exploded_rgb_array: Creating temporary figure for exploded RGB array.")
+        temp_fig = plt.figure(figsize=(12, 10))
+        temp_fig.subplots_adjust(left=0.05, right=0.9, bottom=0.1, top=0.9)
+        temp_ax = temp_fig.add_subplot(111, projection='3d')
+
+        # Create exploded visualization data
+        filled, colors_array = self._create_exploded_visualization_data()
+        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=0.8)
+
+        # Setup 3D plot elements for exploded view
+        self._setup_exploded_3d_plot_elements(temp_ax)
+
+        # Add reward text
+        self._add_reward_text_to_plot(temp_ax)
+
+        # Add legend
+        self._add_legend_to_plot(temp_ax, visualization_type="3d", bbox_anchor=(1.12, 1.02))
+
+        # Set title
+        temp_ax.set_title(self._get_plot_title(), fontsize=10)
+
+        frame = plt2arr(temp_fig)
+        plt.close(temp_fig)
+        print("[DEBUG] env.py _generate_exploded_rgb_array: Closed temporary figure.")
+        return frame
+
+
     def _generate_rgb_array(self):
         """Creates a plot offscreen and returns it as a NumPy array."""
         print("[DEBUG] env.py _generate_rgb_array: Creating temporary figure for RGB array.")
@@ -468,75 +563,6 @@ class BuildingMassingEnv(gym.Env):
         frame = plt2arr(temp_fig)
         plt.close(temp_fig)
         print("[DEBUG] env.py _generate_rgb_array: Closed temporary figure.")
-        return frame
-
-    def _generate_2d_top_view_array(self):
-        """Creates a 2D top-down view plot offscreen and returns it as a NumPy array."""
-        print("[DEBUG] env.py _generate_2d_top_view_array: Creating temporary figure for 2D top view.")
-        temp_fig = plt.figure(figsize=(10, 8))
-        temp_fig.subplots_adjust(left=0.1, right=0.9, bottom=0.1, top=0.9)
-        temp_ax = temp_fig.add_subplot(111)
-
-        # Create 2D arrays for the top view
-        top_view_data = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS))
-        top_view_colors = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, 4))
-
-        # Define cell type priorities (higher number = higher priority)
-        cell_type_priority = {
-            EMPTY_TYPE: 0,
-            CORE_TYPE: 1,
-            CORRIDOR_TYPE: 2,
-            BUILTUP_TYPE: 3
-        }
-
-        # Color mapping for cell types
-        cell_type_colors = {
-            EMPTY_TYPE: (1.0, 1.0, 1.0, 1.0),  # White for empty
-            CORE_TYPE: (0.5, 0.5, 0.5, 1.0),   # Gray for core
-            CORRIDOR_TYPE: (0.7, 0.78, 0.76, 1.0),  # Light green for corridor
-            BUILTUP_TYPE: (0.8, 0.8, 0.8, 1.0)  # Light gray for builtup
-        }
-
-        # Aggregate data from all floors
-        for row_idx in range(self.NUM_OF_ROWS):
-            for col_idx in range(self.NUM_OF_COLUMNS):
-                highest_priority = -1
-                selected_cell = None
-
-                # Find the cell with highest priority across all floors
-                for floor_idx in range(self.NUM_OF_FLOORS):
-                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
-                    priority = cell_type_priority.get(cell.type, 0)
-
-                    if priority > highest_priority:
-                        highest_priority = priority
-                        selected_cell = cell
-
-                # Set data and color for this position
-                if selected_cell:
-                    top_view_data[row_idx, col_idx] = cell_type_priority.get(selected_cell.type, 0)
-
-                    if selected_cell.type == BUILTUP_TYPE and selected_cell.unit_id is not None:
-                        color_index = selected_cell.unit_id % len(self.UNIT_COLORS)
-                        top_view_colors[row_idx, col_idx] = self.UNIT_COLORS[color_index]
-                    else:
-                        top_view_colors[row_idx, col_idx] = cell_type_colors.get(selected_cell.type, (1.0, 1.0, 1.0, 1.0))
-
-        # Create the 2D plot
-        temp_ax.imshow(top_view_colors, origin='lower', extent=[0, self.NUM_OF_COLUMNS, 0, self.NUM_OF_ROWS])
-
-        # Setup 2D plot elements
-        self._setup_2d_plot_elements(temp_ax)
-
-        # Add legend
-        self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
-
-        # Set title
-        temp_ax.set_title(self._get_plot_title(), fontsize=10)
-
-        frame = plt2arr(temp_fig)
-        plt.close(temp_fig)
-        print("[DEBUG] env.py _generate_2d_top_view_array: Closed temporary figure.")
         return frame
 
     def _generate_single_floor_view(self, floor_idx):
@@ -632,19 +658,25 @@ class BuildingMassingEnv(gym.Env):
         cv2.imwrite(collage_save_path, collage_bgr_array)
         print(f"[DEBUG] env.py _save_individual_floor_images: Saved floors collage to {collage_save_path}")
 
-        # Also save the isometric view in the same folder
+        # Also save both isometric views in the same folder
+
+        # Save regular isometric view
         isometric_filename = f"isometric{extension}"
         isometric_save_path = os.path.join(folder_name, isometric_filename)
-
-        # Generate the isometric frame
         isometric_frame = self._generate_rgb_array()
-
-        # Save the isometric image
         isometric_bgr_array = cv2.cvtColor(isometric_frame, cv2.COLOR_RGBA2BGR)
         cv2.imwrite(isometric_save_path, isometric_bgr_array)
-        print(f"[DEBUG] env.py _save_individual_floor_images: Saved isometric view to {isometric_save_path}")
+        print(f"[DEBUG] env.py _save_individual_floor_images: Saved regular isometric view to {isometric_save_path}")
 
-        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images, collage, and isometric view to {folder_name}.")
+        # Save exploded isometric view
+        exploded_isometric_filename = f"isometric_exploded{extension}"
+        exploded_isometric_save_path = os.path.join(folder_name, exploded_isometric_filename)
+        exploded_isometric_frame = self._generate_exploded_rgb_array()
+        exploded_isometric_bgr_array = cv2.cvtColor(exploded_isometric_frame, cv2.COLOR_RGBA2BGR)
+        cv2.imwrite(exploded_isometric_save_path, exploded_isometric_bgr_array)
+        print(f"[DEBUG] env.py _save_individual_floor_images: Saved exploded isometric view to {exploded_isometric_save_path}")
+
+        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images, collage, regular isometric, and exploded isometric views to {folder_name}.")
 
     def _create_floors_collage(self, floor_frames):
         """Create a collage of all floor images arranged in a grid."""
