@@ -275,7 +275,7 @@ class BuildingMassingEnv(gym.Env):
         legend_elements = self._create_legend_elements(visualization_type)
         ax.legend(handles=legend_elements, loc='upper right', bbox_to_anchor=bbox_anchor, fontsize='small')
 
-    def render(self, mode="rgb_array", save_path: Optional[str] = None):
+    def render(self, mode="rgb_array", save_path: Optional[str] = None, angle: str = 'isometric'):
         """Render the 3D environment.
            - 'human' mode: Displays/updates a non-blocking window. Press Space to Pause/Resume simulation.
            - 'rgb_array' mode: Returns the frame as a NumPy array.
@@ -289,12 +289,23 @@ class BuildingMassingEnv(gym.Env):
             return True
 
         elif mode == "rgb_array":
-            # frame = self._generate_rgb_array()
-            frame = self._generate_2d_top_view_array()
-            if save_path:
-                bgr_array = cv2.cvtColor(frame, cv2.COLOR_RGBA2BGR)
-                cv2.imwrite(save_path, bgr_array)
-            return frame
+            if angle == 'isometric':
+                frame = self._generate_rgb_array()
+                if save_path:
+                    bgr_array = cv2.cvtColor(frame, cv2.COLOR_RGBA2BGR)
+                    cv2.imwrite(save_path, bgr_array)
+                return frame
+
+            elif angle == 'topView':
+                # For topView, save individual floor images if save_path is provided
+                if save_path:
+                    self._save_individual_floor_images(save_path)
+                # Still return the aggregated view for compatibility
+                frame = self._generate_2d_top_view_array()
+                return frame
+            else:
+                raise ValueError(f"Invalid angle: {angle}. Must be 'isometric' or 'topView'.")
+
         return None
 
     def _create_visualization_data(self):
@@ -527,6 +538,99 @@ class BuildingMassingEnv(gym.Env):
         plt.close(temp_fig)
         print("[DEBUG] env.py _generate_2d_top_view_array: Closed temporary figure.")
         return frame
+
+    def _generate_single_floor_view(self, floor_idx):
+        """Creates a 2D view for a specific floor and returns it as a NumPy array."""
+        print(f"[DEBUG] env.py _generate_single_floor_view: Creating view for floor {floor_idx}.")
+        temp_fig = plt.figure(figsize=(10, 8))
+        temp_fig.subplots_adjust(left=0.1, right=0.9, bottom=0.1, top=0.9)
+        temp_ax = temp_fig.add_subplot(111)
+
+        # Create 2D arrays for this specific floor
+        floor_view_data = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS))
+        floor_view_colors = np.zeros((self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, 4))
+
+        # Color mapping for cell types
+        cell_type_colors = {
+            EMPTY_TYPE: (1.0, 1.0, 1.0, 1.0),  # White for empty
+            CORE_TYPE: (0.5, 0.5, 0.5, 1.0),   # Gray for core
+            CORRIDOR_TYPE: (0.7, 0.78, 0.76, 1.0),  # Light green for corridor
+            BUILTUP_TYPE: (0.8, 0.8, 0.8, 1.0)  # Light gray for builtup
+        }
+
+        # Get data for this specific floor only
+        for row_idx in range(self.NUM_OF_ROWS):
+            for col_idx in range(self.NUM_OF_COLUMNS):
+                cell = self.building.building_state[floor_idx][row_idx][col_idx]
+
+                # Set color for this position
+                if cell.type == BUILTUP_TYPE and cell.unit_id is not None:
+                    color_index = cell.unit_id % len(self.UNIT_COLORS)
+                    floor_view_colors[row_idx, col_idx] = self.UNIT_COLORS[color_index]
+                else:
+                    floor_view_colors[row_idx, col_idx] = cell_type_colors.get(cell.type, (1.0, 1.0, 1.0, 1.0))
+
+        # Create the 2D plot
+        temp_ax.imshow(floor_view_colors, origin='lower', extent=[0, self.NUM_OF_COLUMNS, 0, self.NUM_OF_ROWS])
+
+        # Setup 2D plot elements
+        self._setup_2d_plot_elements(temp_ax)
+
+        # Add legend
+        self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
+
+        # Set title with floor number
+        temp_ax.set_title(f"{self._get_plot_title()} - Floor {floor_idx}", fontsize=10)
+
+        frame = plt2arr(temp_fig)
+        plt.close(temp_fig)
+        print(f"[DEBUG] env.py _generate_single_floor_view: Closed temporary figure for floor {floor_idx}.")
+        return frame
+
+    def _save_individual_floor_images(self, save_path):
+        """Save individual floor images with floor numbers in a dedicated folder."""
+        import os
+
+        # Split the path to create a folder name
+        path_parts = os.path.splitext(save_path)
+        base_path = path_parts[0]
+        extension = path_parts[1]
+
+        # Create folder name based on the original filename
+        folder_name = f"{base_path}_floors"
+
+        # Create the directory if it doesn't exist
+        os.makedirs(folder_name, exist_ok=True)
+        print(f"[DEBUG] env.py _save_individual_floor_images: Created folder {folder_name}")
+
+        print(f"[DEBUG] env.py _save_individual_floor_images: Saving {self.NUM_OF_FLOORS} floor images to folder.")
+
+        for floor_idx in range(self.NUM_OF_FLOORS):
+            # Generate floor-specific filename inside the folder
+            floor_filename = f"floor_{floor_idx}{extension}"
+            floor_save_path = os.path.join(folder_name, floor_filename)
+
+            # Generate the frame for this floor
+            floor_frame = self._generate_single_floor_view(floor_idx)
+
+            # Save the floor image
+            bgr_array = cv2.cvtColor(floor_frame, cv2.COLOR_RGBA2BGR)
+            cv2.imwrite(floor_save_path, bgr_array)
+            print(f"[DEBUG] env.py _save_individual_floor_images: Saved floor {floor_idx} to {floor_save_path}")
+
+        # Also save the isometric view in the same folder
+        isometric_filename = f"isometric{extension}"
+        isometric_save_path = os.path.join(folder_name, isometric_filename)
+
+        # Generate the isometric frame
+        isometric_frame = self._generate_rgb_array()
+
+        # Save the isometric image
+        isometric_bgr_array = cv2.cvtColor(isometric_frame, cv2.COLOR_RGBA2BGR)
+        cv2.imwrite(isometric_save_path, isometric_bgr_array)
+        print(f"[DEBUG] env.py _save_individual_floor_images: Saved isometric view to {isometric_save_path}")
+
+        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images and isometric view to {folder_name}.")
 
     def close(self):
         """Close any open Matplotlib figures and OpenCV windows."""
