@@ -26,7 +26,7 @@ def get_experiment_path(experiments_dir = "./logs"):
     experiments_with_time = []
     for experiment in experiments:
         experiment_path = os.path.join(experiments_dir, experiment)
-        if '[SEMI_RANDOM]' in experiment and '[TUNING]' not in experiment:
+        if '[CONSTANT]' in experiment and '[TUNING]' not in experiment:
             if os.path.isdir(experiment_path):
                 creation_time = os.path.getctime(experiment_path)
                 experiments_with_time.append((experiment, creation_time, experiment_path))

@@ -259,8 +259,9 @@ class BuildingMassingEnv(gym.Env):
         """Add reward text to plot if available."""
         reward_text = self._create_reward_text()
         if reward_text:
-            ax.text2D(0.70, 0, reward_text, transform=ax.transAxes, fontsize='small',
-                     verticalalignment='bottom', horizontalalignment='left', bbox=dict(boxstyle="round,pad=0.1", facecolor="white", alpha=0.7))
+            ax.text2D(0.60, 0, reward_text, transform=ax.transAxes, fontsize='small',
+                     verticalalignment='bottom', horizontalalignment='left',
+                     bbox=dict(boxstyle="round,pad=0.1", facecolor="white", alpha=0.85), zorder=1000)
 
     def _add_legend_to_plot(self, ax, visualization_type="3d", bbox_anchor=(1.12, 1.02)):
         """Add legend to plot."""
@@ -339,74 +340,6 @@ class BuildingMassingEnv(gym.Env):
 
         return filled, colors_array
 
-    def _create_exploded_visualization_data(self):
-        """Create exploded visualization data with vertical spacing between floors."""
-        # Explosion parameters - vertical gap between floors (increased for maximum visibility)
-        floor_gap = 6  # Number of empty layers between floors - increased from 4 to 8
-        exploded_floors = self.NUM_OF_FLOORS + (self.NUM_OF_FLOORS - 1) * floor_gap
-
-        # Create arrays with expanded Z dimension for explosion effect
-        filled = np.zeros((self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, exploded_floors), dtype=bool)
-        colors_array = np.empty(filled.shape + (4,), dtype=float)
-
-        # Initialize colors_array
-        colors_array.fill(0.0)
-        colors_array[:, :, :, 3] = 1.0  # Set alpha to 1.0
-
-        processed_cells = 0
-        non_empty_cells = 0
-
-        print(f"[DEBUG] Creating exploded view with {exploded_floors} Z layers for {self.NUM_OF_FLOORS} floors")
-
-        for original_floor_idx in range(self.NUM_OF_FLOORS):
-            # Calculate the exploded Z position for this floor
-            exploded_floor_idx = original_floor_idx * (1 + floor_gap)
-
-            for row_idx in range(self.NUM_OF_ROWS):
-                for col_idx in range(self.NUM_OF_COLUMNS):
-                    processed_cells += 1
-                    cell = self.building.building_state[original_floor_idx][row_idx][col_idx]
-
-                    if cell.type != EMPTY_TYPE:
-                        non_empty_cells += 1
-                        filled[col_idx, row_idx, exploded_floor_idx] = True
-
-                        if cell.type == BUILTUP_TYPE:
-                            if cell.unit_id is not None:
-                                color_index = cell.unit_id % len(self.UNIT_COLORS)
-                                colors_array[col_idx, row_idx, exploded_floor_idx] = self.UNIT_COLORS[color_index]
-                            else:
-                                colors_array[col_idx, row_idx, exploded_floor_idx] = (0.8, 0.8, 0.8, 1.0)
-                        elif cell.type == CORE_TYPE:
-                            colors_array[col_idx, row_idx, exploded_floor_idx] = (0.5, 0.5, 0.5, 1.0)
-                        elif cell.type == CORRIDOR_TYPE:
-                            colors_array[col_idx, row_idx, exploded_floor_idx] = (0.7, 0.78, 0.76, 1.0)
-                    else:
-                        filled[col_idx, row_idx, exploded_floor_idx] = False
-
-        print(f"[DEBUG] Exploded view: Processed {processed_cells} cells, {non_empty_cells} non-empty")
-        print(f"[DEBUG] Exploded filled array shape: {filled.shape}")
-        return filled, colors_array
-
-    def _setup_exploded_3d_plot_elements(self, ax):
-        """Setup 3D plot elements for exploded view with adjusted Z limits."""
-        ax.set_xlabel('Columns')
-        ax.set_ylabel('Rows')
-        ax.set_zlabel('Floors (Exploded)')
-        ax.set_xlim(0, self.NUM_OF_COLUMNS)
-        ax.set_ylim(0, self.NUM_OF_ROWS)
-
-        # Calculate exploded Z dimension (match the increased gap)
-        floor_gap = 6  # Updated to match the increased gap
-        exploded_floors = self.NUM_OF_FLOORS + (self.NUM_OF_FLOORS - 1) * floor_gap
-        ax.set_zlim(0, exploded_floors)
-
-        # Adjust aspect ratio for maximum exploded view visibility
-        ax.set_box_aspect([self.NUM_OF_COLUMNS, self.NUM_OF_ROWS, exploded_floors * 0.3])
-
-        # Set optimal view angle for maximum floor plan visibility - very low elevation, angled view
-        ax.view_init(elev=15, azim=45)
-
     def _setup_plot_elements(self, fig, ax):
         """Set up general plot elements (labels, limits, legend, reward text, title, instructions)."""
         # Setup 3D plot elements
@@ -468,7 +401,7 @@ class BuildingMassingEnv(gym.Env):
         if self._human_fig is None or not plt.fignum_exists(self._human_fig.number):
             print("[DEBUG] env.py _display_interactive_screen: Creating new figure for human mode.")
             self._human_fig = plt.figure(figsize=(12, 10))
-            self._human_fig.subplots_adjust(left=0.05, right=0.9, bottom=0.1, top=0.9)
+            self._human_fig.subplots_adjust(left=0.02, right=0.85, bottom=0.05, top=0.95)
             self._human_ax = self._human_fig.add_subplot(111, projection='3d')
 
             if self._key_press_handler_id is not None:
@@ -500,40 +433,11 @@ class BuildingMassingEnv(gym.Env):
             self._human_fig.canvas.flush_events() # Process GUI events (like space key)
             plt.pause(0.1) # Yield control, keep GUI alive
 
-    def _generate_exploded_rgb_array(self):
-        """Creates an exploded isometric view plot offscreen and returns it as a NumPy array."""
-        print("[DEBUG] env.py _generate_exploded_rgb_array: Creating temporary figure for exploded RGB array.")
-        temp_fig = plt.figure(figsize=(12, 10))
-        temp_fig.subplots_adjust(left=0.05, right=0.9, bottom=0.1, top=0.9)
-        temp_ax = temp_fig.add_subplot(111, projection='3d')
-
-        # Create exploded visualization data
-        filled, colors_array = self._create_exploded_visualization_data()
-        temp_ax.voxels(filled, facecolors=colors_array, edgecolor='k', alpha=1)
-
-        # Setup 3D plot elements for exploded view
-        self._setup_exploded_3d_plot_elements(temp_ax)
-
-        # Add reward text
-        self._add_reward_text_to_plot(temp_ax)
-
-        # Add legend
-        self._add_legend_to_plot(temp_ax, visualization_type="3d", bbox_anchor=(1.12, 1.02))
-
-        # Set title
-        temp_ax.set_title(self._get_plot_title(), fontsize=10)
-
-        frame = plt2arr(temp_fig)
-        plt.close(temp_fig)
-        print("[DEBUG] env.py _generate_exploded_rgb_array: Closed temporary figure.")
-        return frame
-
-
     def _generate_rgb_array(self):
         """Creates a plot offscreen and returns it as a NumPy array."""
         print("[DEBUG] env.py _generate_rgb_array: Creating temporary figure for RGB array.")
-        temp_fig = plt.figure(figsize=(12, 10))
-        temp_fig.subplots_adjust(left=0.05, right=0.9, bottom=0.1, top=0.9)
+        temp_fig = plt.figure(figsize=(9, 8))
+        temp_fig.subplots_adjust(left=0.0, right=0.85, bottom=0.04, top=0.93)
         temp_ax = temp_fig.add_subplot(111, projection='3d')
 
         # Create visualization data and render voxels
@@ -560,8 +464,8 @@ class BuildingMassingEnv(gym.Env):
     def _generate_single_floor_view(self, floor_idx):
         """Creates a 2D view for a specific floor and returns it as a NumPy array."""
         print(f"[DEBUG] env.py _generate_single_floor_view: Creating view for floor {floor_idx}.")
-        temp_fig = plt.figure(figsize=(10, 8))
-        temp_fig.subplots_adjust(left=0.1, right=0.9, bottom=0.1, top=0.9)
+        temp_fig = plt.figure(figsize=(9, 8))
+        temp_fig.subplots_adjust(left=0.03, right=0.97, bottom=0.08, top=0.95)
         temp_ax = temp_fig.add_subplot(111)
 
         # Create 2D arrays for this specific floor
@@ -659,16 +563,6 @@ class BuildingMassingEnv(gym.Env):
         isometric_bgr_array = cv2.cvtColor(isometric_frame, cv2.COLOR_RGBA2BGR)
         cv2.imwrite(isometric_save_path, isometric_bgr_array)
         print(f"[DEBUG] env.py _save_individual_floor_images: Saved regular isometric view to {isometric_save_path}")
-
-        # Save exploded isometric view
-        exploded_isometric_filename = f"isometric_exploded{extension}"
-        exploded_isometric_save_path = os.path.join(folder_name, exploded_isometric_filename)
-        exploded_isometric_frame = self._generate_exploded_rgb_array()
-        exploded_isometric_bgr_array = cv2.cvtColor(exploded_isometric_frame, cv2.COLOR_RGBA2BGR)
-        cv2.imwrite(exploded_isometric_save_path, exploded_isometric_bgr_array)
-        print(f"[DEBUG] env.py _save_individual_floor_images: Saved exploded isometric view to {exploded_isometric_save_path}")
-
-        print(f"[DEBUG] env.py _save_individual_floor_images: Completed saving all floor images, collage, regular isometric, and exploded isometric views to {folder_name}.")
 
     def _create_floors_collage(self, floor_frames):
         """Create a collage of all floor images arranged in a grid."""
