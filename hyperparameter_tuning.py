@@ -48,7 +48,7 @@ def objective(trial, n_envs=1):
         "NUM_OF_FLOORS": 8,
         "NUM_OF_ROWS": 10,
         "NUM_OF_COLUMNS": 10,
-        "MAX_STEPS": 2400,
+        "MAX_STEPS": 1200,
     }
 
     env = None
@@ -61,7 +61,7 @@ def objective(trial, n_envs=1):
         # Create evaluation callback
         eval_callback = EvalCallback(
             eval_env,
-            best_model_save_path=f"{logs_dir + '/tuning'}/8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--{trial.number}",
+            best_model_save_path=f"{logs_dir + '/tuning'}/8x10x10--1200--1000000--[CONSTANT]--[TUNING]--{trial.number}",
             log_path=logs_dir + '/tuning/',
             eval_freq=10000,
             deterministic=False,
@@ -87,10 +87,10 @@ def objective(trial, n_envs=1):
         )
         # Train the model
         model.learn(
-            total_timesteps=1_500_000,  # Reduced timesteps for faster optimization
+            total_timesteps=1_000_000,  # Reduced timesteps for faster optimization
             callback=eval_callback,
             progress_bar=True,
-            tb_log_name=f"8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--{trial.number}"
+            tb_log_name=f"8x10x10--1200--1000000--[CONSTANT]--[TUNING]--{trial.number}"
         )
 
         # Get the mean reward from the last evaluation
@@ -147,7 +147,7 @@ def optimize_hyperparameters(n_trials=50):
     print(f"Each trial will use {n_envs_per_trial} parallel environments.")
 
     study = optuna.create_study(
-        study_name="8x10x10--2400--1500000--[SEMI_RANDOM]--[TUNING]--",
+        study_name="8x10x10--1200--1000000--[CONSTANT]--[TUNING]--",
         direction="maximize",
         storage="sqlite:///hyperparameter_optimization.db",
         load_if_exists=True

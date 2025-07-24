@@ -251,7 +251,7 @@ def train(experiment_name: str, continue_training: bool = False, model_path: Opt
 
     # Set up callbacks
     checkpoint_callback = CheckpointCallback(
-        save_freq=50_000,
+        save_freq=10_000,
         save_path=log_paths['checkpoints_dir'],
         name_prefix=f"ppo_checkpoint",
         save_replay_buffer=False,
@@ -372,7 +372,7 @@ def list_available_models(experiment_path):
         # Check for checkpoints
         checkpoints_dir = os.path.join(run_path, "checkpoints")
         if os.path.exists(checkpoints_dir):
-            checkpoints = [f for f in os.listdir(checkpoints_dir) if f.startswith("ppo_checkpoint_") and f.endswith(".zip")]
+            checkpoints = [f for f in os.listdir(checkpoints_dir) if f.endswith(".zip")]
             for checkpoint in checkpoints:
                 models.append((f"{run}/{checkpoint}", os.path.join(checkpoints_dir, checkpoint)))
 
@@ -387,7 +387,9 @@ def select_model_from_experiment(experiment_path):
         return None
 
     logger.info("Available models:")
-    for i, (name, _) in enumerate(models):
+    # Sort models by name
+    sorted_models = sorted(models, key=lambda x: x[0])
+    for i, (name, _) in enumerate(sorted_models):
         logger.info(f"{i+1}. {name}")
 
     while True:
@@ -395,8 +397,8 @@ def select_model_from_experiment(experiment_path):
             choice = int(input("Enter the number of the model to use (or 0 to exit): "))
             if choice == 0:
                 return None
-            if 1 <= choice <= len(models):
-                _, model_path = models[choice-1]
+            if 1 <= choice <= len(sorted_models):
+                _, model_path = sorted_models[choice-1]
                 return model_path
             logger.warning("Invalid choice. Please try again.")
         except ValueError:
@@ -710,7 +712,7 @@ if __name__ == "__main__":
 
                         # Ask for angle before num_episodes
             angle_options = ['i', 't']
-            angle_input = get_user_input("Select angle for rendering (isometric (i) / topView (t))", "i", options=angle_options)
+            angle_input = get_user_input("Select angle for rendering (isometric (i) / topView (t))", default="t", options=angle_options)
 
             # Map shortcuts to full names
             angle_mapping = {
@@ -731,13 +733,16 @@ if __name__ == "__main__":
 
             for episode in range(num_episodes):
                 logger.info(f"Starting episode {episode + 1}/{num_episodes}")
-                episode_save_path = f"{save_path}/{timestamp}_episode_{episode + 1}.png"
+
+                model_name = model_path.split('/')[-1].split('.')[0].replace('ppo_checkpoint_', '').replace('_steps', '')
+                episode_save_path = f"{save_path}/{timestamp}_{model_name}_episode_{episode + 1}.png"
                 test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path, angle=angle)
         else:
             test(experiment_path, env_config=env_config, save_path=None)
 
     elif mode == 'random':
-        random_agent(env_config=env_config)
+        for run in range(10):
+            random_agent(env_config=env_config)
 
     elif mode == 'evaluate':
         experiment_path = get_experiment_path()
@@ -750,3 +755,7 @@ if __name__ == "__main__":
         num_episodes = args.num_episodes if args.num_episodes is not None else get_user_input("Enter number of episodes to evaluate", 10, value_type=int)
 
         evaluate_model(model_path, num_episodes, env_config=env_config)
+
+
+
+# mkdir -p isometric_images && find . -name "isometric.png" -exec sh -c 'cp "$1" "isometric_images/$(basename "$(dirname "$1")")_isometric.png"' _ {} \;
