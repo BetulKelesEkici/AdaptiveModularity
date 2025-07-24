@@ -217,7 +217,9 @@ class BuildingMassingEnv(gym.Env):
         if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
             # reward_text_str = "Floor Rewards:\n"
             reward_text_str = "\n"
-            for floor_idx, rewards in self.building.building_reward_by_floors.items():
+            # Sort floors by index from higher to lower
+            sorted_floors = sorted(self.building.building_reward_by_floors.items(), key=lambda x: x[0], reverse=True)
+            for floor_idx, rewards in sorted_floors:
                 rbf = rewards.get('housing_units_reward', 0)
                 br = rewards.get('builtup_rate', 0)
                 cr = rewards.get('corridor_rate', 0)
