@@ -229,6 +229,20 @@ class BuildingMassingEnv(gym.Env):
             return reward_text_str
         return None
 
+    def _create_floor_reward_text(self, floor_idx):
+        """Create reward text string for a specific floor."""
+        if hasattr(self.building, 'building_reward_by_floors') and self.building.building_reward_by_floors:
+            if floor_idx in self.building.building_reward_by_floors:
+                rewards = self.building.building_reward_by_floors[floor_idx]
+                rbf = rewards.get('housing_units_reward', 0)
+                br = rewards.get('builtup_rate', 0)
+                cr = rewards.get('corridor_rate', 0)
+                bb = rewards.get('builtup_bonus', 0)
+                cb = rewards.get('corridor_bonus', 0)
+                return f"HU: {rbf:.4f} | Builtup: {br:.0f}% -> {bb:.4f} | Corridor: {cr:.0f}% -> {cb:.4f}"
+        return None
+
+
     def _get_plot_title(self):
         """Generate plot title string."""
         reward_val = float(f"{self.current_reward:.4f}")
@@ -502,7 +516,7 @@ class BuildingMassingEnv(gym.Env):
         self._add_legend_to_plot(temp_ax, visualization_type="2d", bbox_anchor=(1.15, 1.02))
 
         # Set title with floor number
-        temp_ax.set_title(f"Floor {floor_idx}\n{self._get_plot_title()}", fontsize=10)
+        temp_ax.set_title(f"{self._get_plot_title()}\nFloor {floor_idx} - {self._create_floor_reward_text(floor_idx=floor_idx)}", fontsize=10)
 
         frame = plt2arr(temp_fig)
         plt.close(temp_fig)
@@ -565,15 +579,15 @@ class BuildingMassingEnv(gym.Env):
         print(f"[DEBUG] env.py _save_individual_floor_images: Saved regular isometric view to {isometric_save_path}")
 
     def _create_floors_collage(self, floor_frames):
-        """Create a collage of all floor images arranged in a grid."""
+        """Create a collage of all floor images arranged in an n×2 grid with reward text at bottom."""
         import math
 
         num_floors = len(floor_frames)
         if num_floors == 0:
             return np.zeros((100, 100, 4), dtype=np.uint8)
 
-        # Calculate grid dimensions - try to make it as square as possible
-        cols = int(math.ceil(math.sqrt(num_floors)))
+        # Calculate grid dimensions - 2 columns x n rows
+        cols = min(2, num_floors)  # Use 2 columns, or fewer if we have only 1 floor
         rows = int(math.ceil(num_floors / cols))
 
         print(f"[DEBUG] env.py _create_floors_collage: Creating {rows}x{cols} grid for {num_floors} floors.")
