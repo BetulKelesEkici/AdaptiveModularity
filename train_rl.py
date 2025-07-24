@@ -710,7 +710,7 @@ if __name__ == "__main__":
         if should_save:
             save_path = experiment_path + "/test_results"
 
-                        # Ask for angle before num_episodes
+            # Ask for angle before num_episodes
             angle_options = ['i', 't']
             angle_input = get_user_input("Select angle for rendering (isometric (i) / topView (t))", default="t", options=angle_options)
 
@@ -725,20 +725,32 @@ if __name__ == "__main__":
             os.makedirs(save_path, exist_ok=True)
             timestamp = get_timestamp()
 
-            # Select model once at the beginning
+            # Get all available models instead of selecting one
+            models = list_available_models(experiment_path)
+            if not models:
+                logger.warning("No models found in experiment, exiting.")
+                exit(1)
+
+            logger.info(f"Found {len(models)} models to test")
+
+            # Test all available models
+            for model_name, model_path in models:
+                logger.info(f"Testing model: {model_name}")
+
+                for episode in range(num_episodes):
+                    logger.info(f"Starting episode {episode + 1}/{num_episodes} for model {model_name}")
+
+                    # Clean up model name for filename
+                    clean_model_name = model_name.replace('/', '_').replace('ppo_checkpoint_', '').replace('_steps', '')
+                    episode_save_path = f"{save_path}/{timestamp}_{clean_model_name}_episode_{episode + 1}.png"
+                    test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path, angle=angle)
+        else:
+            # For interactive mode without saving, still select one model to avoid too much output
             model_path = select_model_from_experiment(experiment_path)
             if not model_path:
                 logger.warning("No model selected, exiting.")
                 exit(1)
-
-            for episode in range(num_episodes):
-                logger.info(f"Starting episode {episode + 1}/{num_episodes}")
-
-                model_name = model_path.split('/')[-1].split('.')[0].replace('ppo_checkpoint_', '').replace('_steps', '')
-                episode_save_path = f"{save_path}/{timestamp}_{model_name}_episode_{episode + 1}.png"
-                test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path, angle=angle)
-        else:
-            test(experiment_path, env_config=env_config, save_path=None)
+            test(experiment_path, env_config=env_config, save_path=None, model_path=model_path)
 
     elif mode == 'random':
         for run in range(10):
