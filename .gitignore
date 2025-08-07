@@ -164,3 +164,11 @@ cython_debug/
 #.idea/
 
 *.png
+
+# ML Training artifacts
+checkpoints/
+logs/
+*.pkl
+*.tfevents.*
+random_tests/
+random_*_floors/
