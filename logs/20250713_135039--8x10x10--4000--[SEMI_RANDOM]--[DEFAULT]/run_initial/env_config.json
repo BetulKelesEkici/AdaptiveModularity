@@ -1,0 +1,6 @@
+{
+  "NUM_OF_FLOORS": 8,
+  "NUM_OF_ROWS": 10,
+  "NUM_OF_COLUMNS": 10,
+  "MAX_STEPS": 4000
+}
