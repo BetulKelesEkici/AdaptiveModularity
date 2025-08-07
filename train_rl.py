@@ -448,6 +448,8 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
         terminated = False
         truncated = False
 
+        step_count = 0
+
         while not (terminated or truncated):
             action, _ = model.predict(obs, deterministic=False)
             obs, reward, terminated, truncated, _ = test_env.step(action)
@@ -455,6 +457,10 @@ def test(experiment_path: str, env_config: Dict[str, Any] = None, save_path: Opt
 
             if save_path is None:
                 test_env.render('human')
+
+            if save_path is not None:
+                step_count += 1
+                test_env.render('rgb_array', save_path=save_path + f"_{step_count}.png", angle=angle)
 
             logger.info(f"Step reward: {reward:2f}, Episode reward: {episode_reward:2f}")
 
@@ -487,16 +493,22 @@ def random_agent(env_config: Dict[str, Any] = None) -> None:
         terminated = False
         truncated = False
 
+        step_count = 0
+
         while not (terminated or truncated):
             action = test_env.action_space.sample()
             obs, reward, terminated, truncated, _ = test_env.step(action)
             episode_reward += reward
 
+            step_count += 1
+
             # test_env.render('human')
 
             # time.sleep(0.001)
             logger.info(f"Step reward: {reward:.4f} \t| Episode reward: {episode_reward:.4f}")
+            logger.info(f"Step count: {step_count}")
             # input("Press Enter to continue...")
+            test_env.render('rgb_array', save_path='random_tests/random' + f'_{step_count}.png', angle='topView')
 
         test_env.render('rgb_array', save_path='random_' + get_timestamp() + '.png', angle='topView')
 
@@ -760,7 +772,7 @@ if __name__ == "__main__":
                     logger.info(f"Starting episode {episode + 1}/{num_episodes}")
 
                     model_name = model_path.split('/')[-1].split('.')[0].replace('ppo_checkpoint_', '').replace('_steps', '')
-                    episode_save_path = f"{save_path}/{timestamp}_{model_name}_episode_{episode + 1}.png"
+                    episode_save_path = f"{save_path}/{timestamp}_{model_name}_episode_{episode + 1}_"
                     test(experiment_path, env_config=env_config, save_path=episode_save_path, model_path=model_path, angle=angle)
         else:
             # For interactive mode without saving, still select one model to avoid too much output
@@ -771,8 +783,8 @@ if __name__ == "__main__":
             test(experiment_path, env_config=env_config, save_path=None, model_path=model_path)
 
     elif mode == 'random':
-        for run in range(10):
-            random_agent(env_config=env_config)
+        # for run in range(10):
+        random_agent(env_config=env_config)
 
     elif mode == 'evaluate':
         experiment_path = get_experiment_path()
