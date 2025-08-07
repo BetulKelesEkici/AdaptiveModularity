@@ -3,7 +3,6 @@ import random
 from cell import Cell, EMPTY_TYPE, CORE_TYPE, CORRIDOR_TYPE, BUILTUP_TYPE
 from housing_unit import Housing_unit
 
-
 class Building:
     MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT = 6
 
@@ -73,6 +72,10 @@ class Building:
 
     def perform_action(self, floor_idx, row_idx, column_idx, new_type):
         current_cell = self.building_state[floor_idx][row_idx][column_idx]
+
+        if self.has_available_cells(self.available_cells_for_builtups) == False and self.has_available_cells(self.available_cells_for_corridors) == False:
+            return "no_available_cell_left"
+
         if current_cell.type == EMPTY_TYPE:
             if new_type == BUILTUP_TYPE and current_cell.is_available_for_builtups:
                 current_cell.update_cell_type(new_type)
@@ -251,12 +254,12 @@ class Building:
                     for neighbor_housing_unit in neighbor_housing_units:
                         temp_housing_unit_cells = neighbor_housing_unit.cells.copy() #TODO: potentional issue of copy
                         temp_housing_unit_cells.append(cell_to_append)
-                        candidate_housing_unit_cuboid_rate = (
-                            self.calculate_housing_unit_cuboid_rate(
-                                temp_housing_unit_cells
-                            )
-                        )
-                        # candidate_housing_unit_cuboid_rate, _. _ = self.calculate_housing_unit_cuboid_rate(temp_housing_unit_cells)
+                        # candidate_housing_unit_cuboid_rate = (
+                        #     self.calculate_housing_unit_cuboid_rate(
+                        #         temp_housing_unit_cells
+                        #     )
+                        # )
+                        candidate_housing_unit_cuboid_rate, _, _ = self.calculate_housing_unit_cuboid_rate(temp_housing_unit_cells)
 
                         neighbor_housing_units_cuboid_rates.append(
                             {
@@ -297,7 +300,8 @@ class Building:
             bounding_width = abs(max_column_idx - min_column_idx) + 1
             bounding_height = abs(max_row_idx - min_row_idx) + 1
             area = bounding_width * bounding_height
-            linearity = max(bounding_width, bounding_height)
+            # linearity = max(bounding_width, bounding_height)
+            linearity = max(bounding_width, bounding_height)/min(bounding_width, bounding_height)
             number_of_cells = len(housing_unit_cells)
 
             # Doldurma etkinliği (Fill Efficiency)
@@ -320,7 +324,8 @@ class Building:
                 cuboid_rate = compactness
             else:
             # # Final Cuboid Rate Hesaplama
-                cuboid_rate = compactness * 0.7
+                # cuboid_rate = compactness * 0.7
+                cuboid_rate = compactness
 
             # Cuboid rate'i sınırlamalar dahilinde tut
             cuboid_rate = max(0, min(cuboid_rate, 1))
@@ -333,6 +338,10 @@ class Building:
         # if action_result == "reset":
         #     # print("==== Reset!")
         #     return 1, False
+
+        # if action_result == "invalid_action":
+        #     print("==== Invalid action! -> ")
+        #     return -10, False
 
         floor_reward, terminated = self.evaluate_current_floor_housing_units(floor_idx)
 
@@ -348,13 +357,6 @@ class Building:
         )
 
         # print("==== Total score: ", score)
-
-
-
-        # if action_result == "invalid_action":
-        #     print("==== Invalid action! -> ", score - 10)
-        #     return -10, terminated
-
 
         # return score + 10, terminated
         return score, terminated
@@ -373,6 +375,7 @@ class Building:
         for housing_unit in current_floor_housing_units:
             floor_reward += self.get_reward_for_unit(housing_unit)
 
+            # Performans artisi icin burayi cikarmayi dusunebiliriz.
             if len(housing_unit.cells) == 1:
                 horizontal_neighbors = self.get_horizontal_neighbors(
                     housing_unit.cells[0], self.building_state
@@ -385,34 +388,36 @@ class Building:
                 if len(horizontal_empty_neighbors) == 0:
                     terminated = True
 
-        current_floor_map = self.building_state[current_cell_floor_idx]
-        flattened_floor_map = sum(current_floor_map, [])
+        # current_floor_map = self.building_state[current_cell_floor_idx]
+        # flattened_floor_map = sum(current_floor_map, [])
 
-        builtup_cells = []
-        empty_cells = []
-        corridor_cells = []
+        # builtup_cells = []
+        # empty_cells = []
+        # corridor_cells = []
 
-        for cell in flattened_floor_map:
-            if cell.type == BUILTUP_TYPE:
-                builtup_cells.append(cell)
-            elif cell.type == EMPTY_TYPE:
-                empty_cells.append(cell)
-            elif cell.type == CORRIDOR_TYPE:
-                corridor_cells.append(cell)
+        # for cell in flattened_floor_map:
+        #     if cell.type == BUILTUP_TYPE:
+        #         builtup_cells.append(cell)
+        #     elif cell.type == EMPTY_TYPE:
+        #         empty_cells.append(cell)
+        #     elif cell.type == CORRIDOR_TYPE:
+        #         corridor_cells.append(cell)
 
-        builtup_cells_ratio = len(builtup_cells) / len(flattened_floor_map)
+        # builtup_cells_ratio = len(builtup_cells) / len(flattened_floor_map)
 
-        if builtup_cells_ratio <= 0.6:
-            floor_reward += builtup_cells_ratio * 400
-        else:
-            floor_reward += (builtup_cells_ratio - 0.6) * -400
+        # if builtup_cells_ratio <= 0.6:
+        #     floor_reward += builtup_cells_ratio * 400
+        # else:
+        #     floor_reward += (builtup_cells_ratio - 0.6) * -400
 
-        corridor_cells_ratio = len(corridor_cells) / len(flattened_floor_map)
+        # corridor_cells_ratio = len(corridor_cells) / len(flattened_floor_map)
 
-        if corridor_cells_ratio <= 0.2:
-            floor_reward += corridor_cells_ratio * 400
-        else:
-            floor_reward += (corridor_cells_ratio - 0.1) * -400
+        # if corridor_cells_ratio <= 0.2:
+        #     floor_reward += corridor_cells_ratio * 400
+        # else:
+        #     floor_reward += (corridor_cells_ratio - 0.1) * -400
+
+        # floor_reward += len(corridor_cells)*40
 
         return floor_reward, terminated
 
@@ -421,24 +426,22 @@ class Building:
         # Determine the reward based on the size or other characteristics of the unit
         reward_by_unit = 0
         num_cells = len(housing_unit.cells)
-        if num_cells == 1:
-            reward_by_unit += 8
-        else:
-            reward_by_unit += num_cells * 8
+        if num_cells > 1:
+            reward_by_unit += num_cells * 1
 
-        cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
-            housing_unit.cells
-        )
-        if cuboid_rate >0.5 and num_cells > 1:
-            reward_by_unit += cuboid_rate * 10
-        elif cuboid_rate <= 0.5 and num_cells > 1: reward_by_unit = reward_by_unit - (abs(1 - cuboid_rate) * 10)
-
-
+            cuboid_rate, area, linearity = self.calculate_housing_unit_cuboid_rate(
+                housing_unit.cells
+            )
 
         # # BONUS POINTS FOR PERFECT CUBOIDS
-        if num_cells > 1 and area == num_cells and linearity <= 2:
-            reward_by_unit += num_cells * 4
-
+            if area == num_cells and linearity <= 2:
+        #        reward_by_unit += num_cells * 1
+                if num_cells ==2:
+                    reward_by_unit += num_cells * 0.2
+                elif num_cells >2 and num_cells <=4:
+                    reward_by_unit += num_cells * 0.5
+                elif num_cells >4:
+                    reward_by_unit += num_cells * 1
 
         return reward_by_unit
 
@@ -499,6 +502,10 @@ class Building:
     #         grid.append(parsed_row)
     #     self.building_state[floor_idx] = grid
 
+    def has_available_cells(self, available_cells):
+    # Check if any list in the dictionary contains items
+        return any(len(items) > 0 for items in available_cells.values())
+
     def get_horizontal_neighbors(self, cell, building_state):
         horizontal_neighbors = []
         floor_idx, row_idx, column_idx = cell.floor_idx, cell.row_idx, cell.column_idx
@@ -537,7 +544,7 @@ class Building:
         Housing_unit.last_housing_unit_id = 0
         Cell.last_cell_id = 0
         self.housing_units = []
-        self.building_state = self.make_init_building_state()
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
+        self.building_state = self.make_init_building_state()
         self.building_reward_by_floors = {}
