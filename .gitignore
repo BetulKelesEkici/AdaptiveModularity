@@ -168,7 +168,9 @@ cython_debug/
 # ML Training artifacts
 checkpoints/
 logs/
+models/
 *.pkl
 *.tfevents.*
+*.zip
 random_tests/
 random_*_floors/
