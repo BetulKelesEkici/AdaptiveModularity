@@ -1,3 +1,5 @@
+import gymnasium as gym
+from gymnasium import spaces
 from building import Building
 from cell import (
     EMPTY_TYPE,
@@ -7,401 +9,286 @@ from cell import (
     CELL_TYPES,
     ACTION_SPACE_CELL_TYPES,
 )
-import random
-
 import numpy as np
-from typing import Optional, Union, Any
-from collections import OrderedDict
-import gymnasium as gym
-from gymnasium import spaces
-from gymnasium.spaces import Box, Dict, Tuple
-from gymnasium.envs.registration import EnvSpec
-from ray.rllib.env.env_context import EnvContext
-from env_utils import plt2arr, remap
-
-from matplotlib import use
+from typing import Optional, Dict, Any
+from env_utils import remap, plt2arr
 import matplotlib.pyplot as plt
-
+from matplotlib import use
 use("Agg")
-from matplotlib.patches import Patch, Polygon
 import cv2
-import math
-import random
-from operator import itemgetter
 
+class BuildingMassingEnv(gym.Env):
+    """
+    A Gymnasium environment for building massing optimization.
+    The environment allows an agent to design building layouts by placing different types of cells
+    (empty, core, corridor, built-up) in a 3D grid structure.
+    """
 
-class CellularMassingEnv(gym.Env):
-    def __init__(self, env_config: EnvContext):
-        super(CellularMassingEnv, self).__init__()
+    def __init__(self, config: Dict[str, Any]):
+        super().__init__()
 
-        # Configuration dictionary containing environment parameters
-        self.env_name = env_config["name"]
-        self.version = env_config["version"]
-        self.dir = env_config["directory"]
-        self.number_of_columns = env_config["number_of_columns"]
-        self.number_of_rows = env_config["number_of_rows"]
-        self.number_of_floors = env_config["number_of_floors"]
+        # Environment configuration
+        self.config = config
+        self.num_floors = config.get("number_of_floors", 10)
+        self.num_rows = config.get("number_of_rows", 10)
+        self.num_cols = config.get("number_of_columns", 10)
+        self.max_steps = config.get("max_steps", 200)
 
-        self.spec = gym.envs.registration.EnvSpec(env_config["name"])
-        self.spec.max_episode_steps = env_config["max_steps"]
-        self.max_steps = env_config["max_steps"]
+        # Initialize building
+        self.building = Building(self.num_floors, self.num_cols, self.num_rows)
 
-        self.max_nodes = 200  # nodes and edges for, do we need limitations and according to what we should define?
-        self.max_edges = 200
-        self.gamma = 0.99  # discount factor for rewards
+        # Action and observation space bounds
+        self.min_action = -1.0
+        self.max_action = 1.0
+        self.min_obs = 0.0
+        self.max_obs = 1.0
 
-        self.min_action, self.max_action = -1.0, 1.0
-        self.min_obs, self.max_obs = 0.0, 1.0
-
-        self.action_dim = 4
-        self.action_space = Box(
+        # Action space: [floor_idx, row_idx, col_idx, cell_type]
+        self.action_space = spaces.Box(
             low=self.min_action,
             high=self.max_action,
-            shape=(self.action_dim,),
-            dtype=np.float32,
+            shape=(4,),
+            dtype=np.float32
         )
-        self.b = Building(
-            self.number_of_floors, self.number_of_columns, self.number_of_rows
-        )  # fix initial building part
 
+        # Observation space: flattened representation of building state
+        # Each cell has 4 values: type, builtup_availability, corridor_availability, unit_id
+        self.obs_dim = self.num_floors * self.num_rows * self.num_cols * 4
+        self.observation_space = spaces.Box(
+            low=self.min_obs,
+            high=self.max_obs,
+            shape=(self.obs_dim,),
+            dtype=np.float32
+        )
+
+        # Initialize encoded cell types
         self.encoded_types = np.linspace(
             self.min_obs,
             self.max_obs,
             len(CELL_TYPES)
         ).tolist()
 
-        if (
-            self.version == "mlp"
-        ):  # Multi Layer Perceptron (ann)-a flat observation space
-            self.obs_dim = (
-                self.b.number_of_columns
-                * self.b.number_of_rows
-                * self.b.number_of_floors
-                * 4  # 4 values per cell
-            )
-            self.observation_space = Box(
-                low=self.min_obs,
-                high=self.max_obs,
-                shape=(self.obs_dim,),
-                dtype=np.float32,
-            )
+        # Episode tracking
+        self.current_step = 0
+        self.current_episode = 0
+        self.current_reward = 0.0
+        self.cumulative_reward = 0.0
 
-        elif (
-            self.version == "gnn"
-        ):  # Graph Neural Network-graph-based observation space
-            self.node_dim = 3  # These values ​​must be variable?
-            self.edge_dim = 44
-            self.observation_space = Box(
-                low=self.min_obs,
-                high=self.max_edges,
-                shape=(3 * self.max_nodes, self.edge_dim),
-                dtype=np.float32,
-            )
-        else:
-            raise ValueError(
-                f"{self.version} is not supported as a version. Choose either mlp or gnn."
-            )
+    def reset(self, *, seed: Optional[int] = None, options: Optional[Dict] = None):
+        """Reset the environment to initial state."""
+        super().reset(seed=seed)
 
-        self.screen = None
-        self.isopen = True
-        self.stp = 0
-        self.eps = 0
-        self.performance = 0.0
-        self.prev_performance = 0.0
-        self.rwd = 0.0
-        self.cumul_rwd = 0.0
+        # print("==== Reset! =====")
 
-    def reset(self, *, seed=None, options=None):
-        self.eps += 1  # increment episode counter
-        self.stp = 0  # reset step counter
-        self.rwd = 0.0
-        self.cumul_rwd = 0.0  # reset cumulative reward
+        # Reset episode counters
+        self.current_episode += 1
+        self.current_step = 0
+        self.current_reward = 0.0
+        self.cumulative_reward = 0.0
 
-        # Reset building state to initial state
-        self.b.reset_building()
-        # get initial performance evaluation
-        # hierarchically we will go floor by floor
-        self.performance, _ = self.b.evaluate_building(0, 'reset')  # todo: add floor ıdx
-        self.prev_performance = self.performance
+        # Reset building state
+        self.building.reset_building()
 
-        if self.version == "mlp":
-            init_state = self.get_observation()
-            return init_state.astype(np.float32), {}
-        elif self.version == "gnn":
-            init_state = self.get_observation()
-            return init_state, {}
-        else:
-            raise ValueError(
-                f"{self.version} is not supported as a version. Choose either mlp or gnn."
-            )
+        # Get initial observation and performance
+        observation = self._get_observation()
+        self.current_performance, _ = self.building.evaluate_building(0, 'reset')
+        self.previous_performance = self.current_performance
+
+        return observation, {}
 
     def step(self, action):
-        self.stp += 1
-        self.current_action = action
-        floor_idx = action[0]
-        row_idx = action[1]
-        column_idx = action[2]
-        cell_type = action[3]
+        """Execute one step in the environment."""
+        self.current_step += 1
 
-        # Action decoding
-        floor_idx = round(
-            remap(
-                floor_idx,
-                self.min_action,
-                self.max_action,
-                0,
-                self.b.number_of_floors - 1,
-            )
-        )
-        row_idx = round(
-            remap(
-                row_idx,
-                self.min_action,
-                self.max_action,
-                0,
-                self.b.number_of_rows - 1,
-            )
-        )
-        column_idx = round(
-            remap(
-                column_idx,
-                self.min_action,
-                self.max_action,
-                0,
-                self.b.number_of_columns - 1,
-            )
-        )
-        cell_type_id = round(
-            remap(
-                cell_type,
-                self.min_action,
-                self.max_action,
-                0,
-                len(ACTION_SPACE_CELL_TYPES) - 1,
-            )
-        )
-        cell_type = ACTION_SPACE_CELL_TYPES[cell_type_id]
+        # Decode action
+        floor_idx = self._decode_floor_idx(action[0])
+        row_idx = self._decode_row_idx(action[1])
+        col_idx = self._decode_col_idx(action[2])
+        cell_type = self._decode_cell_type(action[3])
 
-        # print(f"\nAttempting action:")
-        # print(f"Floor: {floor_idx}, Row: {row_idx}, Column: {column_idx}, Type: {cell_type}")
+        # Perform action in building
+        # print(f"Performing action: {floor_idx}, {row_idx}, {col_idx}, {cell_type}")
+        action_result = self.building.perform_action(floor_idx, row_idx, col_idx, cell_type)
 
-        # perform action
-        action_result = self.b.perform_action(floor_idx, row_idx, column_idx, cell_type)
-        # self.b.print_floor_state(floor_idx)
+        # Get new state
+        observation = self._get_observation()
 
-        # terminate episode when max steps is reached
-        truncated = self.stp >= self.max_steps
+        reward = 0
+        terminated = False
 
-        # get current observation
-        if self.version == "mlp":
-            self.performance, done = self.b.evaluate_building(floor_idx, action_result)
-            state = self.get_observation()  # get current observation
-            self.rwd = self.gamma * self.performance - self.prev_performance
-
-        elif self.version == "gnn":
-            self.performance, done = self.b.evaluate_building(floor_idx, action_result)
-            state = self.get_observation()
-            self.rwd = self.gamma * self.performance - self.prev_performance
-            self.rwd = self.gamma * self.performance - self.prev_performance
-            # if the function works same whay we are dividing according to model version? will the funtions differ?
-
+        if action_result == "no_available_cell_left":
+            reward = -100
+            terminated = True
+        elif action_result == "invalid_action":
+            reward -= 0.3
         else:
-            raise ValueError(
-                f"{self.version} is not supported as a version. Choose either mlp or gnn."
-            )
+            if cell_type == BUILTUP_TYPE:
+                reward += 1
+            elif cell_type == CORRIDOR_TYPE:
+                reward += 2
+            # Calculate reward
+            self.current_performance, terminated_on_action = self.building.evaluate_building(floor_idx, action_result)
+            if terminated_on_action:
+                terminated = True
+                reward = -100
+            else:
+                reward += self.current_performance - self.previous_performance
 
-        # update cummulative reward
-        self.cumul_rwd += self.rwd
-        # update previous performance value with current one
-        self.prev_performance = self.performance
-        # how performance function works and diff from reward?
+            self.previous_performance = self.current_performance
 
-        # print(f"eps {self.eps}, stp {self.stp}, score {self.performance}, rwd {self.rwd}, cumulRwd {self.cumul_rwd}")  # debug
-        # self.b.print_floor_state(floor_idx)
+        # Maybe add a reward for filling all the floors with built-up or corridor
 
-        if self.version == "mlp":
-            return state.astype(np.float32), self.rwd, done, truncated, {}
-        elif self.version == "gnn":
-            return state, self.rwd, done, truncated, {}
-        else:
-            raise ValueError(
-                f"{self.version} is not supported as a version. Choose either mlp or gnn."
-            )
+        # Check if episode should terminate
+        truncated = self.current_step >= self.max_steps
 
-    def get_observation(self):
-        if self.version != "mlp":
-            raise ValueError("This observation function is only for MLP version")
+        # Optionally, add a penalty for truncation
+        # if truncated:
+        #     reward -= 10
 
-        # Initialize observation array with zeros
+        # Update tracking variables
+        self.current_reward = reward
+        self.cumulative_reward += reward
+
+        info = {}
+
+        return observation, reward, terminated, truncated, info
+
+    def _get_observation(self):
+        """Convert building state to observation vector."""
         obs = np.zeros(self.obs_dim, dtype=np.float32)
-
-        # Flatten the 3D building state into 1D array
         idx = 0
-        for floor_idx in range(self.b.number_of_floors):
-            for row_idx in range(self.b.number_of_rows):
-                for col_idx in range(self.b.number_of_columns):
-                    cell = self.b.building_state[floor_idx][row_idx][col_idx]
+
+        for floor_idx in range(self.num_floors):
+            for row_idx in range(self.num_rows):
+                for col_idx in range(self.num_cols):
+                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
 
                     # Encode cell type
-                    if cell.type == EMPTY_TYPE:
-                        cell_type_encoding = self.encoded_types[0]
-                    elif cell.type == BUILTUP_TYPE:
-                        cell_type_encoding = self.encoded_types[1]
-                    elif cell.type == CORRIDOR_TYPE:
-                        cell_type_encoding = self.encoded_types[2]
-                    elif cell.type == CORE_TYPE:
-                        cell_type_encoding = self.encoded_types[3]
+                    cell_type_encoding = self.encoded_types[CELL_TYPES.index(cell.type)]
 
-                    # Add availability information
-                    if cell.is_available_for_builtups:
-                        builtup_avail = 1.0
-                    else:
-                        builtup_avail = 0.0
+                    # Encode availability
+                    builtup_avail = 1.0 if cell.is_available_for_builtups else 0.0
+                    corridor_avail = 1.0 if cell.is_available_for_corridors else 0.0
 
-                    if cell.is_available_for_corridors:
-                        corridor_avail = 1.0
-                    else:
-                        corridor_avail = 0.0
+                    # Encode unit ID
+                    unit_id = float(cell.unit_id) / max(1, len(self.building.housing_units)) if cell.unit_id is not None else 0.0
 
-                    # Normalize unit ID if present
-                    if cell.unit_id is not None:
-                        unit_id = float(cell.unit_id) / max(1, len(self.b.housing_units))
-                    else:
-                        unit_id = 0.0
-
-                    # Pack the cell information into the observation
-                    obs[idx] = cell_type_encoding
-                    obs[idx + 1] = builtup_avail
-                    obs[idx + 2] = corridor_avail
-                    obs[idx + 3] = unit_id
-
+                    # Pack into observation
+                    obs[idx:idx+4] = [
+                        cell_type_encoding,
+                        builtup_avail,
+                        corridor_avail,
+                        unit_id
+                    ]
                     idx += 4
 
         return obs
 
-    def render(self, mode="rgb_array"):
-        assert mode in [
-            "human",
-            "rgb_array",
-        ], "Invalid mode, must be either 'human' or 'rgb_array'"
+    def _decode_floor_idx(self, action_value):
+        """Decode floor index from normalized action value."""
+        return round(remap(action_value, self.min_action, self.max_action, 0, self.num_floors - 1))
 
-        frame = self.make_screen()
+    def _decode_row_idx(self, action_value):
+        """Decode row index from normalized action value."""
+        return round(remap(action_value, self.min_action, self.max_action, 0, self.num_rows - 1))
+
+    def _decode_col_idx(self, action_value):
+        """Decode column index from normalized action value."""
+        return round(remap(action_value, self.min_action, self.max_action, 0, self.num_cols - 1))
+
+    def _decode_cell_type(self, action_value):
+        """Decode cell type from normalized action value."""
+        type_idx = round(remap(
+            action_value,
+            self.min_action,
+            self.max_action,
+            0,
+            len(ACTION_SPACE_CELL_TYPES) - 1
+        ))
+        return ACTION_SPACE_CELL_TYPES[type_idx]
+
+    def render(self, mode="rgb_array"):
+        """Render the environment.
+
+        Args:
+            mode (str): "human" for displaying the render, "rgb_array" for returning the frame
+        """
+        assert mode in ["human", "rgb_array"], "Invalid mode, must be either 'human' or 'rgb_array'"
+
+        frame = self._make_screen()
         bgr_array = cv2.cvtColor(frame, cv2.COLOR_RGBA2BGR)
 
         if mode == "human":
-            cv2.imshow("RL building massing", bgr_array)
-            cv2.waitKey(0)
-            pass
+            cv2.imshow("Building Massing Environment", bgr_array)
+            cv2.waitKey(1)  # Wait 1ms
 
-        return bgr_array if mode == "rgb_array" else self.isopen
+        return bgr_array if mode == "rgb_array" else True
 
-    def make_screen(self):
+    def _make_screen(self):
+        """Create a visualization of the current building state."""
         fig = plt.figure(figsize=(12, 8))
         ax = fig.add_subplot(111, projection='3d')
 
         # Create arrays for voxel positions and colors
-        voxels = np.zeros((self.number_of_rows, self.number_of_columns, self.number_of_floors), dtype=bool)
+        voxels = np.zeros((self.num_rows, self.num_cols, self.num_floors), dtype=bool)
         colors = np.empty(voxels.shape + (4,))  # RGBA colors
 
-        # Define a list of colors for different units
-
+        # Define colors for different units
         unit_colors = [
-            ((0 )/255, (0 )/255, (205 )/255),  # red
-            ((65 )/255, (105 )/255, (225 )/255),  # green
-            ((123 )/255, (104 )/255, (238 )/255),  # blue
-            ((0 )/255, (191 )/255, (255 )/255),  # yellow
-            ((75 )/255, (0 )/255, (130 )/255),  # magenta
-            ((138 )/255, (43 )/255, (226 )/255),  # cyan
+            (0/255, 0/255, 205/255),      # Deep Blue
+            (65/255, 105/255, 225/255),    # Royal Blue
+            (123/255, 104/255, 238/255),   # Medium Purple
+            (0/255, 191/255, 255/255),     # Deep Sky Blue
+            (75/255, 0/255, 130/255),      # Indigo
+            (138/255, 43/255, 226/255),    # Blue Violet
         ]
 
-        # Fill the voxel and color arrays based on building state
-        for floor_idx in range(self.number_of_floors):
-            for row_idx in range(self.number_of_rows):
-                for col_idx in range(self.number_of_columns):
-                    cell = self.b.building_state[floor_idx][row_idx][col_idx]
+        # Fill voxel and color arrays based on building state
+        for floor_idx in range(self.num_floors):
+            for row_idx in range(self.num_rows):
+                for col_idx in range(self.num_cols):
+                    cell = self.building.building_state[floor_idx][row_idx][col_idx]
 
-                    # Set voxel to True if cell is not empty
                     if cell.type != EMPTY_TYPE:
                         voxels[row_idx, col_idx, floor_idx] = True
 
                         if cell.type == BUILTUP_TYPE:
                             if cell.unit_id is not None:
-                                # Use unit_id to determine color from unit_colors
                                 color_index = cell.unit_id % len(unit_colors)
                                 colors[row_idx, col_idx, floor_idx] = (*unit_colors[color_index], 1.0)
                             else:
                                 colors[row_idx, col_idx, floor_idx] = (0.8, 0.8, 0.8, 1.0)  # Gray
                         elif cell.type == CORE_TYPE:
-                            colors[row_idx, col_idx, floor_idx] = (0.5, 0.5, 0.5, 1)  # Orange
+                            colors[row_idx, col_idx, floor_idx] = (0.5, 0.5, 0.5, 1.0)  # Dark Gray
                         elif cell.type == CORRIDOR_TYPE:
-                            colors[row_idx, col_idx, floor_idx] = (0.7, 0.78, 0.76, 1.0)  # Light gray
-
-
+                            colors[row_idx, col_idx, floor_idx] = (0.7, 0.78, 0.76, 1.0)  # Light Gray
 
         # Plot voxels
         ax.voxels(voxels, facecolors=colors, edgecolor='k', alpha=0.9)
 
-        ax.set_xlim(0, self.number_of_rows)
-        ax.set_ylim(0, self.number_of_columns)
-        ax.set_zlim(0, self.number_of_floors)
-
-        # Set labels and title
+        # Set axis limits and labels
+        ax.set_xlim(0, self.num_rows)
+        ax.set_ylim(0, self.num_cols)
+        ax.set_zlim(0, self.num_floors)
         ax.set_xlabel('X')
         ax.set_ylabel('Y')
         ax.set_zlabel('Z')
 
-        reward = float("{0:.2f}".format(self.rwd))
-        cum_reward = float("{0:.2f}".format(self.cumul_rwd))
-
-        title_str = f"Ep {self.eps} | Stp {self.stp} | Rwd {reward} | Cum_Rwd {cum_reward}"
-        plt.title(title_str, fontsize=14, fontweight="bold")
+        # Add title with current metrics
+        reward = float("{0:.2f}".format(self.current_reward))
+        cum_reward = float("{0:.2f}".format(self.cumulative_reward))
+        title = f"Episode {self.current_episode} | Step {self.current_step} | Reward {reward} | Cumulative {cum_reward}"
+        plt.title(title, fontsize=10, pad=10)
 
         # Set the view angle
         ax.view_init(elev=30, azim=45)
-
-        # Adjust the plot layout
         plt.tight_layout()
 
         # Convert plot to numpy array
         frame = plt2arr(fig)
         plt.close(fig)
-
         return frame
 
     def close(self):
-        self.isopen = False
-
-
-
-# env_config = {
-#     "name": "CellularMassing-v0",
-#     "version": "mlp",
-#     "directory": "/path/to/env/files",
-#     "max_steps": 200,
-#     "number_of_floors": 10,
-#     "number_of_columns": 10,
-#     "number_of_rows": 10,
-# }
-
-# myEnv = CellularMassingEnv(env_config)
-
-# # Reset environment to start new episode
-# obs, _ = myEnv.reset()
-
-# # Make 500 random steps with dummy actions
-# for _ in range(500):
-#     # Generate random action values between -1 and 1
-#     action = np.random.uniform(myEnv.min_action, myEnv.max_action, size=4)
-
-#     # Take step in environment
-#     obs, reward, done, truncated, info = myEnv.step(action)
-
-#     print(f"Action: {action}")
-#     print(f"Reward: {reward}")
-#     print(f"Observation shape: {obs.shape}")
-#     print(f"Observation: {obs}")
-
-#     frame = myEnv.render(mode="human")
-
-#     if done:
-#         break
+        """Clean up resources."""
+        cv2.destroyAllWindows()
