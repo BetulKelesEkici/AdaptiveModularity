@@ -4,3 +4,4 @@ numpy==2.0.2
 opencv_python==4.11.0.86
 optuna==4.2.1
 stable_baselines3==2.6.0
+sb3_contrib==2.6.0

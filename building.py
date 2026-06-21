@@ -7,12 +7,20 @@ from housing_unit_calculation import calculate_best_iou_placement
 class Building:
     MAX_NUMBER_OF_CELL_IN_HOUSING_UNIT = 6
 
-    def __init__(self, number_of_floors, number_of_rows, number_of_columns):
+    def __init__(self, number_of_floors, number_of_rows, number_of_columns, random_core=False):
         self.number_of_floors = number_of_floors
         self.number_of_rows = number_of_rows
         self.number_of_columns = number_of_columns
+        # When True, the 2x2 core is placed at a random position each time the
+        # building is (re)initialized; when False it stays fixed (default,
+        # preserves the original behavior).
+        self.random_core = random_core
         self.total_cell_count = self.number_of_floors * self.number_of_rows * self.number_of_columns
         self.housing_units = {}
+        # Per-instance housing-unit id counter (see Housing_unit). Avoids the
+        # cross-env corruption a shared class counter caused when several envs
+        # live in one process (e.g. DummyVecEnv, or a train+eval env pair).
+        self._next_unit_id = 1
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()
         self.building_state = self.make_init_building_state()
@@ -49,11 +57,13 @@ class Building:
         # rand_col_start = random.randint(2, self.number_of_columns - 4)
 
 
-        rand_row_start = 4
-        rand_col_start = 4
-        # #
-        # rand_row_start = 2
-        # rand_col_start = 2
+        if self.random_core:
+            # Top-left of the 2x2 core, kept fully inside the lattice.
+            rand_row_start = random.randint(0, self.number_of_rows - 2)
+            rand_col_start = random.randint(0, self.number_of_columns - 2)
+        else:
+            rand_row_start = 4
+            rand_col_start = 4
 
         core_cell_coordinates = [
             (rand_row_start, rand_col_start),
@@ -164,7 +174,8 @@ class Building:
                 self.create_new_housing_unit(current_cell)
 
     def create_new_housing_unit(self, cell):
-        new_housing_unit = Housing_unit(cell.floor_idx)
+        new_housing_unit = Housing_unit(cell.floor_idx, self._next_unit_id)
+        self._next_unit_id += 1
         new_housing_unit.append_cell(cell)
         self.housing_units[new_housing_unit.id] = new_housing_unit
 
@@ -285,7 +296,6 @@ class Building:
             builtup_bonus = (1 / self.number_of_floors) * (builtup_rate / 50)
         elif 50 < builtup_rate <= 80:
             builtup_bonus = (1 / self.number_of_floors) # + ((1 / self.number_of_floors) * ((builtup_rate - 50) / 30) )
-            print(f"Builtup rate {builtup_rate}% is within optimal range [50-80]. Adding bonus: {builtup_bonus}")
 
         if corridor_rate < 10:
             corridor_bonus = (1 / self.number_of_floors) * (corridor_rate / 10)
@@ -377,8 +387,8 @@ class Building:
             print()
 
     def reset_building(self):
-        Housing_unit.last_housing_unit_id = 0
-        Cell.last_cell_id = 0
+        self._next_unit_id = 1
+        Cell.last_cell_id = 0  # cell.id is unused downstream; harmless to share
         self.housing_units = {}
         self.available_cells_for_builtups = self.init_initial_available_cells()
         self.available_cells_for_corridors = self.init_initial_available_cells()

@@ -39,6 +39,16 @@ class BuildingMassingEnv(gym.Env):
         self.NUM_OF_COLUMNS = config.get("NUM_OF_COLUMNS", 10)
         self.MAX_STEPS = config.get("MAX_STEPS", 100)
 
+        # Invalid-action handling. "penalty" (default) keeps the original
+        # behavior of applying INVALID_PENALTY on invalid placements; "none"
+        # gives 0 reward (a wasted step). Used by the action-space ablation.
+        self.INVALID_ACTION_MODE = config.get("INVALID_ACTION_MODE", "penalty")
+        self.INVALID_PENALTY = config.get(
+            "INVALID_PENALTY", ((-1.0 / self.NUM_OF_FLOORS) / 10) / 4
+        )
+        # When True, the core is randomized every episode (diversity experiment).
+        self.RANDOM_CORE = config.get("RANDOM_CORE", False)
+
         self.is_paused = False # Flag for space key pause/resume
         self._human_fig = None
         self._human_ax = None
@@ -51,7 +61,12 @@ class BuildingMassingEnv(gym.Env):
         self.MAX_HOUSING_UNITS_COUNT = 100 # Adjust if group_id max differs
         # Define per-feature low and high bounds
         feature_lows = np.array([0, 0, 0, 0], dtype=np.float32)
-        feature_highs = np.array([1, 1, 1, self.MAX_HOUSING_UNITS_COUNT], dtype=np.float32)
+        # All four features are normalized to [0, 1] in get_observation (cell_type
+        # by len-1, the two flags are already 0/1, unit_id by MAX_HOUSING_UNITS_COUNT).
+        # Normalized, well-scaled observations stabilize training — without this,
+        # large raw unit_id values destabilize the policy at scale (8-floor), which
+        # makes the masked-softmax of MaskablePPO produce NaNs.
+        feature_highs = np.array([1.0, 1.0, 1.0, 1.0], dtype=np.float32)
 
         num_of_cells = self.NUM_OF_FLOORS * self.NUM_OF_ROWS * self.NUM_OF_COLUMNS
 
@@ -73,7 +88,7 @@ class BuildingMassingEnv(gym.Env):
 
         # ---- State ----
 
-        self.building = Building(self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS)
+        self.building = Building(self.NUM_OF_FLOORS, self.NUM_OF_ROWS, self.NUM_OF_COLUMNS, random_core=self.RANDOM_CORE)
 
         self.current_episode = 0
         self.current_step = 0
@@ -85,6 +100,8 @@ class BuildingMassingEnv(gym.Env):
         self.cumulative_reward = 0.0
 
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
+        # Seed the Gymnasium RNG for reproducibility (was previously ignored).
+        super().reset(seed=seed)
         self.current_episode += 1
         self.current_step = 0
         self.current_reward = 0.0
@@ -101,52 +118,40 @@ class BuildingMassingEnv(gym.Env):
 
         return observation, {}
 
-    def step(self, action):
-        self.current_step += 1
+    def _resolve_action(self, floor_idx, row_idx, column_idx, cell_type):
+        """Apply one placement and compute its (PBRS) reward.
 
-        floor_idx, row_idx, column_idx, cell_type_id = action
-
-        cell_type = ACTION_SPACE_CELL_TYPES[cell_type_id]
-
-        # Perform the action
+        Shared by both the MultiDiscrete base env and the flat-Discrete
+        subclass so the reward logic has a single source of truth.
+        Returns (reward, terminated, action_result).
+        """
         action_result = self.building.perform_action(floor_idx, row_idx, column_idx, cell_type)
 
         reward = 0.0
         terminated = False
 
         if action_result == "no_available_cell_left":
-            # reward = -2 * (self.current_step / self.MAX_STEPS)
             reward = -2
-
-            # print("No available cell left for the action")
-            # print(f"Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Floor: {floor_idx} | Row: {row_idx} | Column: {column_idx}")
             terminated = True
         elif action_result == "invalid_action":
-            # reward = reward - 0.2 * ( 1 + (self.current_step / self.MAX_STEPS))
-            reward = ((- 1 / self.NUM_OF_FLOORS) / 10) / 4
+            # Configurable: constant penalty (default) vs. none (wasted step).
+            reward = self.INVALID_PENALTY if self.INVALID_ACTION_MODE == "penalty" else 0.0
         else:
-            total_reward, terminated_on_action = self.building.evaluate_building(floor_idx)
-
-            # Update current building performance with total reward
+            total_reward, _terminated_on_action = self.building.evaluate_building(floor_idx)
+            # PBRS with gamma = 1: shaping reward = Phi(s') - Phi(s).
             self.current_building_performance = total_reward
-
-            # if terminated_on_action:
-            #     # print("terminated_on_action")
-            #     # reward = -2 * (self.current_step / self.MAX_STEPS)
-            #     reward = -2
-            #     terminated = True
-            # else:
             reward += self.current_building_performance - self.previous_building_performance
-
-                # print(f"================================================")
-                # print(f"housing_units_reward: {total_housing_units_reward}")
-                # print(f"step_performance: {self.current_building_performance - self.previous_building_performance}")
-                # print(f"---")
-                # print(f"BUILTUP_BONUS: {total_builtup_bonus}")
-                # print(f"CORRIDOR_BONUS: {total_corridor_bonus}")
-                # print(f"reward: {reward}")
-
             self.previous_building_performance = self.current_building_performance
+
+        return reward, terminated, action_result
+
+    def step(self, action):
+        self.current_step += 1
+
+        floor_idx, row_idx, column_idx, cell_type_id = action
+        cell_type = ACTION_SPACE_CELL_TYPES[cell_type_id]
+
+        reward, terminated, _action_result = self._resolve_action(floor_idx, row_idx, column_idx, cell_type)
 
         truncated = self.current_step >= self.MAX_STEPS
         self.current_reward = reward
@@ -154,11 +159,6 @@ class BuildingMassingEnv(gym.Env):
 
         observation = self.get_observation()
 
-
-        # if (terminated or truncated):
-            # print(f"Episode {self.current_episode} terminated after {self.current_step} steps with cumulative reward {self.cumulative_reward}")
-
-        # print(f"Step {self.current_step} | Action: {ACTION_SPACE_CELL_TYPES[cell_type]} | Reward: {reward:2f} | Cumulative Reward: {self.cumulative_reward:2f}")
         return observation, reward, terminated, truncated, {}
 
     def get_observation(self, log=False):
@@ -168,10 +168,12 @@ class BuildingMassingEnv(gym.Env):
                 for column_idx in range(self.NUM_OF_COLUMNS):
                     cell = self.building.building_state[floor_idx][row_idx][column_idx]
 
-                    obs[floor_idx, row_idx, column_idx, 0] = float(CELL_TYPES.index(cell.type))
-                    obs[floor_idx, row_idx, column_idx, 1] = float(cell.is_available_for_corridors) # bools convert to 1.0/0.0
-                    obs[floor_idx, row_idx, column_idx, 2] = float(cell.is_available_for_builtups)  # bools convert to 1.0/0.0
-                    obs[floor_idx, row_idx, column_idx, 3] = float(cell.unit_id if cell.unit_id is not None else 0)
+                    # All features normalized to [0, 1] for stable training.
+                    obs[floor_idx, row_idx, column_idx, 0] = float(CELL_TYPES.index(cell.type)) / (len(CELL_TYPES) - 1)
+                    obs[floor_idx, row_idx, column_idx, 1] = float(cell.is_available_for_corridors) # already 0/1
+                    obs[floor_idx, row_idx, column_idx, 2] = float(cell.is_available_for_builtups)  # already 0/1
+                    unit_id = float(cell.unit_id if cell.unit_id is not None else 0)
+                    obs[floor_idx, row_idx, column_idx, 3] = min(unit_id, self.MAX_HOUSING_UNITS_COUNT) / self.MAX_HOUSING_UNITS_COUNT
         if log:
             shouldCheck  = input("Press 'q' for resuming! Press Enter to continue...")
             if shouldCheck == "q":
